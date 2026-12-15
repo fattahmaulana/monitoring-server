@@ -59,16 +59,16 @@ export function NotchNav({ items, activeId, onActiveChange, position = "top", sh
     </motion.nav>
   );
 
-  const pulau = "flex h-10 items-center gap-2 rounded-full border border-line bg-panel-2 px-3";
+  const pulau = "flex h-12 items-center gap-2 rounded-full border px-4";
   return (
     <header data-position={position} className="relative z-30 flex h-14 shrink-0 items-start justify-between gap-3 px-4">
-      <div className="flex h-full items-center">{showLogo && <div className="flex h-12 items-center rounded-full border border-line-2 bg-white px-3.5 max-sm:px-2.5">{logo}</div>}</div>
+      <div className="flex h-full items-center">{showLogo && <div className={`${pulau} justify-center border-line-2 bg-white max-sm:px-3`}>{logo}</div>}</div>
 
       <div className="absolute top-0 left-1/2 -translate-x-1/2 max-md:hidden">{notch(false)}</div>
       <div className="absolute top-0 left-1/2 -translate-x-1/2 md:hidden">{notch(true)}</div>
 
       <div className="flex h-full items-center">
-        {showRightContent && <div className={`${pulau} max-md:hidden`}>{rightContent}</div>}
+        {showRightContent && <div className={`${pulau} border-line bg-panel-2 max-md:hidden`}>{rightContent}</div>}
         <button type="button" onClick={() => setMenu(true)} aria-label="Buka menu" aria-expanded={menu}
           className="flex size-11 items-center justify-center rounded-full border border-line bg-panel-2 text-ink md:hidden">
           <Menu className="size-5" aria-hidden />
