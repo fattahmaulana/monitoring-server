@@ -10,7 +10,7 @@ import { KODE_ITEM } from "../config/kartu";
 import { seedData } from "../lib/seed";
 import { ringkas } from "../lib/ringkasan";
 import { asalSah, batasIp, ipDiizinkan } from "../lib/jaga";
-import { buatLog, logKeCsv } from "../lib/log";
+import { buatLog, hitungLog, logKeCsv, logKeHtml } from "../lib/log";
 
 const wib = (s: string) => new Date(s + "+07:00");
 const suhu = (id: string, nilai: number, sumber: "contoh" | "petugas" = "petugas"): SuhuRecord => ({
@@ -166,4 +166,21 @@ test("log pemeriksaan: urutan, terlewat, temuan, dan CSV tanpa contoh", () => {
   assert.equal(log[0].id, "2026-12-15_pagi"); // terbaru di atas
   const csv = logKeCsv(log);
   assert.ok(csv.includes("AC 2 mati") && csv.includes("tindak") && !csv.includes("2026-12-15"));
+});
+
+test("laporan cetak: tanpa data contoh, catatan di-escape, ringkasan benar", () => {
+  const d: Data = { ...dataKosong(), suhu: [
+    { ...suhu("2026-12-14_pagi", 30), keterangan: "AC <mati> & bocor", kategori: "suhu-ac", tingkat: "tindak" },
+    suhu("2026-12-15_pagi", 23, "contoh"),
+  ] };
+  const log = buatLog(d, "2026-12-14", "2026-12-15", wib("2026-12-15T10:00:00"));
+  const h = hitungLog(log.filter((e) => !e.contoh));
+  assert.equal(h.selesai, 1);
+  assert.equal(h.terlewat, 2); // Siang dan Kartu Kontrol Senin
+  assert.equal(h.temuan, 1);
+  assert.equal(h.kepatuhan, 33);
+  const html = logKeHtml(log, { periode: "Minggu 14–20 Des 2026", filter: "", logoUrl: "/logo-rsdi.png", dicetak: "x", kategori: { "suhu-ac": "Suhu dan AC" }, tingkat: { tindak: "Perlu tindak lanjut" } });
+  assert.ok(html.includes("AC &lt;mati&gt; &amp; bocor") && !html.includes("<mati>"));
+  assert.ok(html.includes("Suhu dan AC") && html.includes("Perlu tindak lanjut"));
+  assert.ok(!html.includes("Selasa, 15 Desember"), "hari yang hanya berisi contoh tidak muncul");
 });

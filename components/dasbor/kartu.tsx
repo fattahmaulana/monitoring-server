@@ -19,7 +19,7 @@ import { SESI_INFO, fmt1, fmtJam, fmtTanggal, fmtTanggalPendek, geserHari, senin
 const Grafik = dynamic(() => import("@/components/dasbor/grafik").then((m) => m.Grafik), { ssr: false, loading: () => <div className="h-full" /> });
 
 const DAY = 86400_000;
-export type IdKartu = "suhu" | "kelembapan" | "ups" | "tanpa" | "grafik" | "ringkasan" | "cincin" | "kelompok" | "heatmap" | "kejadian" | "tahun" | "keamanan" | "kepatuhan" | "log";
+export type IdKartu = "suhu" | "kelembapan" | "ups" | "tanpa" | "grafik" | "ringkasan" | "cincin" | "kelompok" | "heatmap" | "kejadian" | "keamanan" | "log";
 /** 1 = dominan, 2 = sedang, 3 = diredam (kecil, padat, aksen redup). */
 export type Tingkat = 1 | 2 | 3;
 
@@ -495,18 +495,6 @@ export function KartuKejadian({ d }: { d: Ringkasan }) {
 
 // ---------- Slide 2 ----------
 
-export function KartuTahun({ d }: { d: Ringkasan }) {
-  const akhir = Date.parse(d.dibuat), awal = akhir - 365 * DAY;
-  const t = d.titik.filter(([x]) => x > awal);
-  return (
-    <div className="grid h-full min-h-0 grid-rows-2 gap-3">
-      <Grafik seri={SUHU} mingguan awal={awal} akhir={akhir} sumbuX={false} data={kelompokkan(t, 1, awalMinggu)} />
-      <Grafik seri={KELEMBAPAN} mingguan awal={awal} akhir={akhir} data={kelompokkan(t, 2, awalMinggu)} />
-    </div>
-  );
-}
-
-/** Pemeriksaan keamanan mingguan: selesai atau belum saja, tanpa rincian item. */
 export function KartuKeamanan({ d }: { d: Ringkasan }) {
   const m = d.keamananMinggu;
   const wajib = m.filter((x) => x.status !== "libur").length, sudah = m.filter((x) => x.status === "sudah").length;
