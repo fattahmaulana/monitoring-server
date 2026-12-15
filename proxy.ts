@@ -6,4 +6,4 @@ export function proxy(req: NextRequest) {
 }
 
 // Kecualikan "/", API, aset Next.js, dan berkas di public/.
-export const config = { matcher: ["/((?!api/|_next/|sw\\.js$|robots\\.txt$|favicon\\.ico$|icon\\.svg$).+)"] };
+export const config = { matcher: ["/((?!api/|_next/|sw\\.js$|robots\\.txt$|favicon\\.ico$|icon\\.svg$|logo-rsdi\\.png$).+)"] };

@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import Image from "next/image";
 import { useTheme } from "next-themes";
-import { ChevronUp, ClipboardCheck, Gauge, History, Moon, Sun, TriangleAlert, WifiOff } from "lucide-react";
+import { ClipboardCheck, Gauge, History, Moon, Sun, TriangleAlert, WifiOff } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StatusLevel } from "@/components/status";
 import { LogPemeriksaan } from "@/components/dasbor/log";
@@ -335,7 +336,7 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
         }}
         ring={d.level === "normal" ? null : d.level}
         center={<Mata ekspresi={ekspresi} className="h-[1.375rem] w-11" />}
-        logo={<span className="flex items-center gap-2"><ChevronUp className="size-5 text-brand max-sm:hidden" strokeWidth={3} aria-hidden /><span className="text-[0.75rem] font-semibold uppercase tracking-[0.22em] max-sm:tracking-[0.08em]">RSDI Kendal</span></span>}
+        logo={<Image src="/logo-rsdi.png" alt="RSDI Kendal" width={661} height={224} priority unoptimized className="h-8 w-auto" />}
         rightContent={<>
           {peringatan}
           {putus && (
