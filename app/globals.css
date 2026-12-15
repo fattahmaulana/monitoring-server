@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+/* Token desain. Tema malam dashboard menimpa nilai yang sama lewat .tema-malam. */
+@theme {
+  --color-bg: #f2f6f3;
+  --color-panel: #fbfdfb;
+  --color-ink: #0e2a1e;
+  --color-ink-2: #45604f;
+  --color-ink-3: #6b8274;
+  --color-line: #d4e0d8;
+  --color-line-2: #b9cbbf;
+  --color-accent: #0f766e;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #dbeee9;
+  --color-warn: #855400;
+  --color-warn-fill: #d99a0b;
+  --color-warn-soft: #fcf0d0;
+  --color-crit: #b42318;
+  --color-crit-fill: #d92d20;
+  --color-crit-soft: #fde7e4;
+
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: 3px;
+  --radius-md: 6px;
+
+  --text-hero: 5.5rem;
+  --text-hero--line-height: 1;
+  --text-display: 3.25rem;
+  --text-display--line-height: 1.05;
+
+  --spacing-touch: 2.75rem; /* 44px target sentuh */
+}
+
+@layer base {
+  html { background: var(--color-bg); color: var(--color-ink); }
+  body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+}
+
+/* Tema malam dashboard (21.00 sampai 05.00 WIB): gelap dan lebih redup, tetap kontras AA. */
+.tema-malam {
+  --color-bg: #0a1310;
+  --color-panel: #0e1a15;
+  --color-ink: #cfdcd4;
+  --color-ink-2: #98ada1;
+  --color-ink-3: #7a8f83;
+  --color-line: #1c2b24;
+  --color-line-2: #2a3d33;
+  --color-accent: #2fae9c;
+  --color-accent-ink: #04140f;
+  --color-accent-soft: #10302a;
+  --color-warn: #e2b748;
+  --color-warn-fill: #c9931a;
+  --color-warn-soft: #2f260d;
+  --color-crit: #f2887a;
+  --color-crit-fill: #c4392a;
+  --color-crit-soft: #3a130e;
+}
+
+/* Satu-satunya animasi berulang: penanda status kritis. */
+@keyframes denyut { 50% { opacity: 0.35; } }
+.denyut { animation: denyut 1.2s ease-in-out infinite; }
+
+@keyframes progres { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .denyut { animation: none; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}
+
+/* Dashboard layar lebar: 1 rem = 24px pada 1920×1080 (label 20px, isi 24px, suhu 200px).
+   Ukuran huruf hanya mengikuti ukuran layar, tidak pernah dikecilkan agar isi muat. */
+@media (min-width: 1024px) {
+  html:has(.dasbor) { font-size: max(14px, min(1.25vw, 2.2222vh)); overflow: hidden; }
+}
+html:has(.dasbor.tema-malam) { background: #0a1310; }
+
+.ease-ukur { transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes muncul { from { opacity: 0; } to { opacity: 1; } }
+.muncul { animation: muncul 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.titik-luar { animation: muncul 250ms cubic-bezier(0.22, 1, 0.36, 1) 1.4s both; }
+.titik-akhir { animation: muncul 250ms cubic-bezier(0.22, 1, 0.36, 1) 1.65s both; }
+@media (prefers-reduced-motion: reduce) {
+  .muncul, .titik-luar, .titik-akhir { animation-duration: 150ms; animation-delay: 0s; }
+}
+
+/* Laporan cetak: halaman bernama supaya tiap bagian punya orientasi sendiri. */
+@page potret { size: A4 portrait; margin: 12mm 14mm; }
+@page lanskap { size: A4 landscape; margin: 10mm 10mm; }
+@media print {
+  html, body { background: #fff !important; color: #000; font-size: 10pt; }
+  .hal-potret { page: potret; }
+  .hal-lanskap { page: lanskap; }
+  .hal-potret, .hal-lanskap { break-after: page; border: 0 !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
+  .hal-potret:last-child, .hal-lanskap:last-child { break-after: auto; }
+  .lembar td, .lembar th { border-color: #000 !important; }
+  .libur-cetak { background: #d9d9d9 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

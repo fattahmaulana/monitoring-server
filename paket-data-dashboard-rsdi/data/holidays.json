@@ -1,0 +1,33 @@
+{
+  "sumber": "SKB 3 Menteri Nomor 1497 Tahun 2025, Nomor 2 Tahun 2025, Nomor 5 Tahun 2025 (libur 2026). SKB 3 Menteri libur 2025 (Natal 2025). Hari Minggu tidak ditulis di sini, aplikasi menghitungnya dari tanggal.",
+  "catatan": "Rumah sakit boleh mengubah daftar ini. Hari di daftar ini berstatus Libur di Checklist Suhu dan Kartu Kontrol.",
+  "hari": [
+    { "tanggal": "2025-12-25", "nama": "Hari Raya Natal", "jenis": "nasional" },
+    { "tanggal": "2025-12-26", "nama": "Cuti Bersama Natal", "jenis": "cuti_bersama" },
+    { "tanggal": "2026-01-01", "nama": "Tahun Baru 2026 Masehi", "jenis": "nasional" },
+    { "tanggal": "2026-01-16", "nama": "Isra Mikraj Nabi Muhammad SAW", "jenis": "nasional" },
+    { "tanggal": "2026-02-16", "nama": "Cuti Bersama Tahun Baru Imlek", "jenis": "cuti_bersama" },
+    { "tanggal": "2026-02-17", "nama": "Tahun Baru Imlek 2577", "jenis": "nasional" },
+    { "tanggal": "2026-03-18", "nama": "Cuti Bersama Nyepi", "jenis": "cuti_bersama" },
+    { "tanggal": "2026-03-19", "nama": "Hari Suci Nyepi 1948 Saka", "jenis": "nasional" },
+    { "tanggal": "2026-03-20", "nama": "Cuti Bersama Idul Fitri", "jenis": "cuti_bersama" },
+    { "tanggal": "2026-03-21", "nama": "Idul Fitri 1447 H", "jenis": "nasional" },
+    { "tanggal": "2026-03-22", "nama": "Idul Fitri 1447 H", "jenis": "nasional" },
+    { "tanggal": "2026-03-23", "nama": "Cuti Bersama Idul Fitri", "jenis": "cuti_bersama" },
+    { "tanggal": "2026-03-24", "nama": "Cuti Bersama Idul Fitri", "jenis": "cuti_bersama" },
+    { "tanggal": "2026-04-03", "nama": "Wafat Yesus Kristus", "jenis": "nasional" },
+    { "tanggal": "2026-04-05", "nama": "Hari Paskah", "jenis": "nasional" },
+    { "tanggal": "2026-05-01", "nama": "Hari Buruh Internasional", "jenis": "nasional" },
+    { "tanggal": "2026-05-14", "nama": "Kenaikan Yesus Kristus", "jenis": "nasional" },
+    { "tanggal": "2026-05-15", "nama": "Cuti Bersama Kenaikan Yesus Kristus", "jenis": "cuti_bersama" },
+    { "tanggal": "2026-05-27", "nama": "Idul Adha 1447 H", "jenis": "nasional" },
+    { "tanggal": "2026-05-28", "nama": "Cuti Bersama Idul Adha", "jenis": "cuti_bersama" },
+    { "tanggal": "2026-05-31", "nama": "Hari Raya Waisak 2570", "jenis": "nasional" },
+    { "tanggal": "2026-06-01", "nama": "Hari Lahir Pancasila", "jenis": "nasional" },
+    { "tanggal": "2026-06-16", "nama": "Tahun Baru Islam 1448 H", "jenis": "nasional" },
+    { "tanggal": "2026-08-17", "nama": "Hari Kemerdekaan RI", "jenis": "nasional" },
+    { "tanggal": "2026-08-25", "nama": "Maulid Nabi Muhammad SAW", "jenis": "nasional" },
+    { "tanggal": "2026-12-24", "nama": "Cuti Bersama Natal", "jenis": "cuti_bersama" },
+    { "tanggal": "2026-12-25", "nama": "Hari Raya Natal", "jenis": "nasional" }
+  ]
+}
