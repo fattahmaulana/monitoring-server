@@ -1,17 +1,15 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Download, FileText, Search, TriangleAlert } from "lucide-react";
+import { CalendarOff, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleMinus, Download, FileText, Search, TriangleAlert, User } from "lucide-react";
 import { muatLog } from "@/app/aksi";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Input } from "@/components/ui/input";
 import { namaLibur } from "@/config/holidays";
 import { KATEGORI_TEMUAN, TINGKAT_TEMUAN, type KategoriTemuan } from "@/config/temuan";
-import { logKeCsv, type EntriLog } from "@/lib/log";
+import { LABEL_SESI_LOG as LABEL_SESI, NAMA_KELOMPOK_LOG as NAMA_KELOMPOK, hitungLog, logKeCsv, logKeHtml, type EntriLog } from "@/lib/log";
 import { fmt1, fmtBulanPanjang, fmtTanggal, fmtTanggalPendek, geserHari, hariDalamBulan, namaHari, seninDari } from "@/lib/time";
 
 type Mode = "minggu" | "bulan" | "tahun";
-const LABEL_SESI: Record<EntriLog["sesi"], string> = { pagi: "Suhu Pagi", siang: "Suhu Siang", kartu: "Kartu Kontrol" };
-const NAMA_KELOMPOK: Record<string, string> = { A: "Server", B: "Jaringan", C: "Aplikasi dan backup", D: "UPS dan stabilizer", E: "Listrik dan AC" };
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 function periode(mode: Mode, jangkar: string) {
@@ -68,18 +66,12 @@ export function LogPemeriksaan({ segar, hariIni, contoh }: { segar: number; hari
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  const resmi = tampil.filter((e) => !e.contoh);
-  // PDF: halaman cetak sederhana; pilih "Simpan sebagai PDF" di dialog cetak browser.
+  // PDF: halaman laporan A4 lanskap lewat dialog cetak browser ("Simpan sebagai PDF").
   function cetak() {
     const w = window.open("", "_blank");
-    if (!w) return;
-    const sel = (v: unknown) => String(v ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
-    w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Log pemeriksaan ${dari} sampai ${sampai}</title>
-<style>body{font:12px system-ui,sans-serif;color:#0a0a0a;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d4d4d4;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f5f5f5}</style></head><body>
-<h1 style="font-size:16px">Log pemeriksaan ruang server RSDI Kendal</h1><p>${sel(label)} · ${resmi.length} entri · dicetak ${sel(new Date().toLocaleString("id-ID"))}</p>
-<table><thead><tr><th>Tanggal</th><th>Jam</th><th>Sesi</th><th>Status</th><th>Petugas</th><th>Suhu</th><th>RH</th><th>UPS</th><th>Kartu Kontrol</th><th>Catatan</th><th>Tingkat</th></tr></thead><tbody>
-${resmi.map((e) => `<tr><td>${sel(e.tanggal)}</td><td>${sel(e.jam)}</td><td>${sel(LABEL_SESI[e.sesi])}</td><td>${e.status === "terlewat" ? "Terlewat" : "Selesai"}</td><td>${sel(e.petugas)}</td><td>${e.suhu == null ? "" : sel(fmt1(e.suhu))}</td><td>${sel(e.kelembapan)}</td><td>${sel(e.ups)}</td><td>${e.kelompok ? sel(Object.entries(e.kelompok).filter(([, v]) => v === "masalah").map(([k]) => NAMA_KELOMPOK[k]).join(", ") || "Semua normal") : ""}</td><td>${sel(e.catatan.join(" | "))}</td><td>${e.tingkat ? sel(TINGKAT_TEMUAN[e.tingkat]) : ""}</td></tr>`).join("")}
-</tbody></table><script>print()</script></body></html>`);
+    if (!w) { alert("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini, lalu coba lagi."); return; }
+    const filter = [petugas !== "semua" && `petugas ${petugas}`, sesi !== "semua" && `sesi ${LABEL_SESI[sesi as EntriLog["sesi"]]}`, status !== "semua" && `status ${status}`, cari && `kata "${q.trim()}"`].filter(Boolean).join(", ");
+    w.document.write(logKeHtml(tampil, { periode: label, filter, logoUrl: `${location.origin}/logo-rsdi.png`, dicetak: new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB", kategori: KATEGORI_TEMUAN, tingkat: TINGKAT_TEMUAN }));
     w.document.close();
   }
 
@@ -126,6 +118,7 @@ ${resmi.map((e) => `<tr><td>${sel(e.tanggal)}</td><td>${sel(e.jam)}</td><td>${se
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari di catatan…" className="h-9 bg-panel pl-8" />
         </label>
       </div>
+      {!gagal && !memuat && <Statistik h={hitungLog(tampil)} />}
       {contoh && <p className="text-[0.75rem] text-ink-3">Entri bertanda <b>Contoh</b> adalah data contoh, bukan isian petugas, dan tidak ikut diekspor.</p>}
 
       <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-line" aria-busy={memuat}>
@@ -139,6 +132,22 @@ ${resmi.map((e) => `<tr><td>${sel(e.tanggal)}</td><td>${sel(e.jam)}</td><td>${se
   );
 }
 
+function Statistik({ h }: { h: ReturnType<typeof hitungLog> }) {
+  const sel = [[h.selesai, "Selesai", CircleCheck, "text-ok"], [h.terlewat, "Terlewat", CircleMinus, h.terlewat ? "text-warn" : "text-ink-2"],
+    [h.kepatuhan == null ? "–" : `${h.kepatuhan}%`, "Kepatuhan", CircleCheck, "text-ink-2"], [h.temuan, "Ada temuan", TriangleAlert, h.temuan ? "text-warn" : "text-ink-2"]] as const;
+  return (
+    <dl className="grid grid-cols-4 gap-2 max-xl:grid-cols-2" aria-label="Ringkasan periode">
+      {sel.map(([n, k, Ikon, warna]) => (
+        <div key={k} className="flex items-center gap-2.5 rounded-lg border border-line px-3 py-1.5">
+          <Ikon className={`size-4 shrink-0 ${warna}`} aria-hidden />
+          <dd className="text-[1.1rem] leading-none font-semibold text-ink">{n}</dd>
+          <dt className="text-ink-2">{k}</dt>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function Mingguan({ entri, dari, sampai }: { entri: EntriLog[]; dari: string; sampai: string }) {
   const hari: string[] = [];
   for (let t = sampai; t >= dari; t = geserHari(t, -1)) hari.push(t);
@@ -149,11 +158,12 @@ function Mingguan({ entri, dari, sampai }: { entri: EntriLog[]; dari: string; sa
         const es = entri.filter((e) => e.tanggal === t), libur = namaLibur(t);
         return (
           <section key={t} className="border-b border-line last:border-0">
-            <h3 className="sticky top-0 z-10 flex items-center gap-2 bg-panel-2 px-3 py-1.5 font-semibold">
+            <h3 className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-panel-2 px-3 py-1.5 font-semibold">
               {namaHari(t)}, {fmtTanggalPendek(t)}
-              {libur && <span className="rounded-full border border-line-2 px-2 text-[0.75rem] font-normal text-ink-2">Libur: {libur}</span>}
+              {libur && <span className="inline-flex items-center gap-1 rounded-full border border-line-2 px-2 text-[0.75rem] font-normal text-ink-2"><CalendarOff className="size-3" aria-hidden />Libur: {libur}</span>}
+              {es.length > 0 && <span className="ml-auto text-[0.75rem] font-normal text-ink-2">{es.length} entri</span>}
             </h3>
-            {es.length ? <ul>{es.map((e) => <Baris key={e.id} e={e} />)}</ul> : <p className="px-3 py-2 text-ink-3">{libur ? "Tidak ada pemeriksaan (libur)." : "Tidak ada entri yang cocok."}</p>}
+            {es.length ? <ul>{es.map((e) => <Baris key={e.id} e={e} />)}</ul> : <p className="px-3 py-2.5 text-ink-3">{libur ? "Tidak ada pemeriksaan (libur)." : "Tidak ada entri yang cocok."}</p>}
           </section>
         );
       })}
@@ -222,38 +232,56 @@ function Kosong() {
 }
 
 function Baris({ e, tanggal }: { e: EntriLog; tanggal?: boolean }) {
-  const nilai = [e.suhu != null && `Suhu ${fmt1(e.suhu)} °C`, e.kelembapan != null && `RH ${e.kelembapan}%`, e.ups != null && `UPS ${e.ups}%`].filter(Boolean).join(" · ");
-  const chip = "rounded-full border px-2 text-[0.75rem]";
+  const chip = "inline-flex items-center gap-1 rounded-full border px-2 py-px text-[0.75rem]";
   // Data contoh tidak diberi warna peringatan agar tidak memicu panik.
-  const warna = e.contoh ? "text-ink-2" : "text-warn";
+  const peringatan = e.temuan && !e.contoh;
+  const nilai = [e.suhu != null && ["Suhu", `${fmt1(e.suhu)} °C`], e.kelembapan != null && ["Kelembapan", `${e.kelembapan}%`], e.ups != null && ["Beban UPS", `${e.ups}%`]].filter(Boolean) as string[][];
   return (
-    <li className="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-x-2 border-t border-line px-3 py-2 first:border-0">
-      <span className="pt-0.5 font-mono text-ink-2">{e.jam ?? "–"}</span>
-      <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {tanggal && <span className="text-ink-2">{fmtTanggalPendek(e.tanggal)}</span>}
-        <span className="font-medium">{LABEL_SESI[e.sesi]}</span>
-        {e.petugas && <span className="text-ink-2">· {e.petugas}</span>}
-        {e.status === "terlewat" && <span className={`${chip} border-line-2 text-ink-2`}>Terlewat</span>}
-        {e.temuan && <span className={`${chip} inline-flex items-center gap-1 ${e.contoh ? "border-line-2" : "border-warn/40"} ${warna}`}><TriangleAlert className="size-3" aria-hidden />Ada temuan</span>}
-        {e.tingkat && <span className={`${chip} border-line-2 text-ink-2`}>{TINGKAT_TEMUAN[e.tingkat]}</span>}
-        {e.kategori && <span className={`${chip} border-line-2 text-ink-2`}>{KATEGORI_TEMUAN[e.kategori as KategoriTemuan] ?? e.kategori}</span>}
-        {e.susulan && <span className={`${chip} border-line-2 text-ink-2`}>Susulan</span>}
-        {e.koreksi > 0 && <span className={`${chip} border-line-2 text-ink-2`}>Dikoreksi {e.koreksi}×</span>}
-        {e.contoh && <span className={`${chip} border-line-2 font-mono text-[0.625rem] uppercase text-ink-3`}>Contoh</span>}
+    <li className={`grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 border-t border-line px-3 py-3 first:border-0 ${peringatan ? "border-l-[3px] border-l-warn" : ""}`}>
+      <div className="pt-0.5">
+        <p className="font-mono font-medium text-ink">{e.jam ?? "–"}</p>
+        {tanggal && <p className="text-[0.75rem] text-ink-2">{fmtTanggalPendek(e.tanggal)}</p>}
       </div>
-      {(nilai || e.kelompok) && (
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-2">
-          {nilai && <span>{nilai}</span>}
-          {e.kelompok && Object.entries(e.kelompok).map(([k, v]) => (
-            <span key={k} className={`inline-flex items-center gap-1 ${v === "masalah" ? warna : ""}`}>
-              {v === "masalah" ? <TriangleAlert className="size-3.5" aria-hidden /> : <CircleCheck className="size-3.5 text-ok" aria-hidden />}
-              {NAMA_KELOMPOK[k]}<span className="sr-only">: {v === "masalah" ? "ada masalah" : "normal"}</span>
-            </span>
-          ))}
+      <div className="min-w-0 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="font-semibold text-ink">{LABEL_SESI[e.sesi]}</span>
+          {e.status === "terlewat"
+            ? <span className={`${chip} border-line-2 text-ink-2`}><CircleMinus className="size-3" aria-hidden />Terlewat</span>
+            : <span className={`${chip} border-transparent px-0 text-ok`}><CircleCheck className="size-3.5" aria-hidden />Selesai</span>}
+          {e.petugas && <span className="inline-flex items-center gap-1 text-ink-2"><User className="size-3.5" aria-hidden />{e.petugas}</span>}
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            {e.contoh && <span className={`${chip} border-line-2 font-mono text-[0.625rem] uppercase text-ink-3`}>Contoh</span>}
+            {e.susulan && <span className={`${chip} border-line-2 text-ink-2`}>Susulan</span>}
+            {e.koreksi > 0 && <span className={`${chip} border-line-2 text-ink-2`}>Dikoreksi {e.koreksi}×</span>}
+            {e.temuan && <span className={`${chip} ${peringatan ? "border-warn/50 font-medium text-warn" : "border-line-2 text-ink-2"}`}><TriangleAlert className="size-3" aria-hidden />Ada temuan</span>}
+          </span>
         </div>
-      )}
-      {e.catatan.map((c, i) => <p key={i} className="mt-1 text-ink">{c}</p>)}
+        {nilai.length > 0 && (
+          <dl className="flex flex-wrap gap-2">
+            {nilai.map(([k, v]) => (
+              <div key={k} className="flex items-baseline gap-1.5 rounded-md bg-panel-2 px-2.5 py-1"><dt className="text-ink-2">{k}</dt><dd className="font-semibold text-ink">{v}</dd></div>
+            ))}
+          </dl>
+        )}
+        {e.kelompok && (
+          <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Status kelompok Kartu Kontrol">
+            {Object.entries(e.kelompok).map(([k, v]) => (
+              <li key={k} className={`inline-flex items-center gap-1 ${v === "masalah" ? (e.contoh ? "font-medium text-ink" : "font-medium text-warn") : "text-ink-2"}`}>
+                {v === "masalah" ? <TriangleAlert className="size-3.5" aria-hidden /> : <CircleCheck className="size-3.5 text-ok" aria-hidden />}
+                {NAMA_KELOMPOK[k]}<span className="sr-only">: {v === "masalah" ? "ada masalah" : "normal"}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {e.catatan.map((c, i) => (
+          <p key={i} className="rounded-r-md border-l-2 border-ink-3 bg-panel-2 px-2.5 py-1.5 text-ink"><span className="mr-1.5 font-medium text-ink-2">Catatan:</span>{c}</p>
+        ))}
+        {(e.tingkat || e.kategori) && (
+          <p className="flex flex-wrap gap-1.5 text-[0.75rem] text-ink-2">
+            {e.tingkat && <span className={`${chip} border-line-2`}>{TINGKAT_TEMUAN[e.tingkat]}</span>}
+            {e.kategori && <span className={`${chip} border-line-2`}>{KATEGORI_TEMUAN[e.kategori as KategoriTemuan] ?? e.kategori}</span>}
+          </p>
+        )}
       </div>
     </li>
   );

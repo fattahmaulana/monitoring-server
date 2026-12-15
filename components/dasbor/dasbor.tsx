@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Jam } from "@/components/jam";
 import { PanelIsi } from "@/components/dasbor/panel-isi";
 import { Mata, type Ekspresi } from "@/components/dasbor/mata";
-import { Heatmap, KartuCincin, KartuGrafik, KartuKeamanan, KartuKejadian, KartuKelembapan, KartuKelompok, KartuSuhu, KartuTahun, KartuTanpa, KartuUps, KartuRingkasan30, KepalaGrafik, Kotak, levelUps, tenang, type IdKartu, type Rentang, type Tingkat } from "@/components/dasbor/kartu";
+import { Heatmap, KartuCincin, KartuGrafik, KartuKeamanan, KartuKejadian, KartuKelembapan, KartuKelompok, KartuSuhu, KartuTanpa, KartuUps, KartuRingkasan30, KepalaGrafik, Kotak, levelUps, tenang, type IdKartu, type Rentang, type Tingkat } from "@/components/dasbor/kartu";
 import type { Ringkasan } from "@/lib/ringkasan";
 import { levelItem, levelKelembapan, levelSuhu, terburuk, type Level } from "@/lib/status";
 import { KODE_ITEM } from "@/config/kartu";
@@ -40,25 +40,24 @@ const SLIDE: Slide[] = [
     { id: "ringkasan", area: "5 / 7 / 7 / 10" },
     { id: "tanpa", area: "5 / 10 / 7 / 13" },
   ] },
-  { nama: "Riwayat 1 tahun", isi: [
-    { id: "tahun", area: "1 / 1 / 3 / 9" },
-    { id: "keamanan", area: "1 / 9 / 3 / 13" },
-    { id: "log", area: "3 / 1 / 7 / 9" },
-    { id: "kepatuhan", area: "3 / 9 / 7 / 13" },
+  { nama: "Riwayat", isi: [
+    { id: "log", area: "1 / 1 / 7 / 10" },
+    { id: "keamanan", area: "1 / 10 / 7 / 13" },
   ] },
 ];
 const JUDUL: Record<IdKartu, string> = {
   suhu: "Suhu ruang", kelembapan: "Kelembapan", ups: "UPS", tanpa: "Hari tanpa kejadian",
   grafik: "Suhu dan kelembapan", ringkasan: "Ringkasan 30 hari", cincin: "Pemeriksaan hari ini",
   kelompok: "Kartu Kontrol per kelompok", heatmap: "Kepatuhan 8 minggu", kejadian: "Kejadian terbaru",
-  tahun: "Riwayat 12 bulan", keamanan: "Keamanan mingguan", kepatuhan: "Kepatuhan 26 minggu", log: "Log pemeriksaan",
+  keamanan: "Keamanan mingguan", log: "Log pemeriksaan",
 };
 const TINGKAT: Partial<Record<IdKartu, Tingkat>> = {
   cincin: 1, suhu: 1, kelembapan: 1, ups: 1,
-  kelompok: 3, heatmap: 3, ringkasan: 3, tanpa: 3, keamanan: 3, kepatuhan: 3,
+  kelompok: 3, heatmap: 3, ringkasan: 3, tanpa: 3, keamanan: 3,
 };
 const ANGKA: IdKartu[] = ["suhu", "kelembapan", "ups"];
-const DURASI = 15_000;
+// Lama tiap slide sebelum pindah otomatis: Sekarang 15 detik, Riwayat 30 detik (lebih lama agar log sempat dibaca).
+const DURASI = [15_000, 30_000];
 const JEDA_INTERAKSI = 30_000;
 const AMBIL = 60_000;
 const LOKAL = "rsdi-ringkasan";
@@ -150,7 +149,7 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
   useEffect(() => {
     if (!lebar || jeda) return;
     if (terkunci) { if (i !== 0) ke(0); return; }
-    const t = setTimeout(() => ke(i + 1), DURASI);
+    const t = setTimeout(() => ke(i + 1), DURASI[i] ?? DURASI[0]);
     return () => clearTimeout(t);
   }, [lebar, jeda, terkunci, i, ke]);
 
@@ -163,8 +162,9 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
     };
     window.addEventListener("pointerdown", jedakan);
     window.addEventListener("pointermove", jedakan);
+    window.addEventListener("keydown", jedakan); // mengetik di pencarian log juga menjeda
     window.addEventListener("keydown", tombol);
-    return () => { window.removeEventListener("pointerdown", jedakan); window.removeEventListener("pointermove", jedakan); window.removeEventListener("keydown", tombol); };
+    return () => { window.removeEventListener("pointerdown", jedakan); window.removeEventListener("pointermove", jedakan); window.removeEventListener("keydown", jedakan); window.removeEventListener("keydown", tombol); };
   }, [i, ke, panel, jedakan]);
 
   // ---------- Data 24 jam ----------
@@ -268,9 +268,7 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
     kelompok: <KartuKelompok d={d} />,
     heatmap: <Heatmap d={d} minggu={8} tegak />,
     kejadian: <KartuKejadian d={d} />,
-    tahun: <KartuTahun d={d} />,
     keamanan: <KartuKeamanan d={d} />,
-    kepatuhan: <Heatmap d={d} minggu={26} tegak />,
     log: <LogPemeriksaan segar={segarLog} hariIni={d.hariIni} contoh={d.dataContoh} />,
   };
   const kanan: Partial<Record<IdKartu, React.ReactNode>> = {
@@ -279,7 +277,7 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
   };
   // Tablet (2 kolom) dan HP (1 kolom): tinggi tetap untuk grafik dan log; kartu lebar mengisi 2 kolom di tablet.
   const ALIR: Partial<Record<IdKartu, string>> = {
-    cincin: "md:max-xl:col-span-2", grafik: "max-xl:h-[30rem] md:max-xl:col-span-2", tahun: "max-xl:h-[26rem] md:max-xl:col-span-2",
+    cincin: "md:max-xl:col-span-2", grafik: "max-xl:h-[30rem] md:max-xl:col-span-2",
     log: "max-xl:h-[42rem] md:max-xl:col-span-2", suhu: "max-xl:h-[12rem]", kelembapan: "max-xl:h-[12rem]", ups: "max-xl:h-[12rem]",
     kejadian: "max-xl:min-h-[12rem]",
   };
@@ -332,7 +330,7 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
         onActiveChange={(id) => {
           jedakan();
           if (lebar) ke(id === "sekarang" ? 0 : 1);
-          else document.querySelector(`[data-kartu=${id === "sekarang" ? "suhu" : "tahun"}]`)?.scrollIntoView({ behavior: kurangi ? "auto" : "smooth" });
+          else document.querySelector(`[data-kartu=${id === "sekarang" ? "suhu" : "log"}]`)?.scrollIntoView({ behavior: kurangi ? "auto" : "smooth" });
         }}
         ring={d.level === "normal" ? null : d.level}
         center={<Mata ekspresi={ekspresi} className="h-[1.375rem] w-11" />}
