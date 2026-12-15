@@ -64,12 +64,12 @@ export function NotchNav({ items, activeId, onActiveChange, position = "top", sh
   const pulau = "flex h-12 items-center gap-2 rounded-full border px-4";
   return (
     <header data-position={position} className="relative z-30 flex h-14 shrink-0 items-start justify-between gap-3 px-4">
-      <div className="flex h-full items-center">{showLogo && <div className="flex h-12 items-center">{logo}</div>}</div>
+      <div className="flex h-full translate-y-2 items-center">{showLogo && <div className="flex h-12 items-center">{logo}</div>}</div>
 
       <div className="absolute top-0 left-1/2 -translate-x-1/2 max-md:hidden">{notch(false)}</div>
       <div className="absolute top-0 left-1/2 -translate-x-1/2 md:hidden">{notch(true)}</div>
 
-      <div className="flex h-full items-center">
+      <div className="flex h-full translate-y-2 items-center">
         {showRightContent && <div className={`${pulau} border-line bg-panel-2 max-md:hidden`}>{rightContent}</div>}
         <button type="button" onClick={() => setMenu(true)} aria-label="Buka menu" aria-expanded={menu}
           className="flex size-11 items-center justify-center rounded-full border border-line bg-panel-2 text-ink md:hidden">

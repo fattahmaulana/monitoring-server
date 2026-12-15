@@ -54,12 +54,13 @@ export function memoryBackend(): Backend {
 
 const tanpaBlob: Backend = {
   async read() { return null; },
-  async write() { throw new Error("Penyimpanan belum dikonfigurasi: hubungkan Blob store (BLOB_READ_WRITE_TOKEN) di Vercel."); },
+  async write() { throw new Error("Penyimpanan belum dikonfigurasi: hubungkan Blob store di Vercel."); },
 };
 
 const g = globalThis as unknown as { __memBackend?: Backend };
 function backend(): Backend {
-  if (process.env.BLOB_READ_WRITE_TOKEN) return blobBackend;
+  // Vercel Blob baru memakai OIDC: BLOB_STORE_ID + token OIDC runtime, tanpa BLOB_READ_WRITE_TOKEN.
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return blobBackend;
   // Di Vercel tanpa Blob: dashboard tetap jalan (data contoh saja), tetapi setiap kiriman form gagal dengan pesan jelas.
   if (process.env.VERCEL) return tanpaBlob;
   // shortcut: data hilang saat server lokal restart; hanya untuk development tanpa Blob.
