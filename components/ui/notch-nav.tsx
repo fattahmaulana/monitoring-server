@@ -61,7 +61,7 @@ export function NotchNav({ items, activeId, onActiveChange, position = "top", sh
 
   const pulau = "flex h-12 items-center gap-2 rounded-full border px-4";
   return (
-    <header data-position={position} className="relative z-30 flex h-14 shrink-0 items-start justify-between gap-3 px-4">
+    <header data-position={position} className="relative z-30 flex h-[4.5rem] shrink-0 items-start justify-between gap-3 px-4">
       <div className="flex h-full items-center">{showLogo && <div className={`${pulau} justify-center border-line-2 bg-white max-sm:px-3`}>{logo}</div>}</div>
 
       <div className="absolute top-0 left-1/2 -translate-x-1/2 max-md:hidden">{notch(false)}</div>
