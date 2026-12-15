@@ -7,13 +7,14 @@ import { ClipboardCheck, Gauge, History, Moon, Sun, TriangleAlert, WifiOff } fro
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StatusLevel } from "@/components/status";
 import { LogPemeriksaan } from "@/components/dasbor/log";
+import { KartuInternet } from "@/components/dasbor/speed";
 import { NotchNav } from "@/components/ui/notch-nav";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Jam } from "@/components/jam";
 import { PanelIsi } from "@/components/dasbor/panel-isi";
 import { Mata, type Ekspresi } from "@/components/dasbor/mata";
-import { Heatmap, KartuCincin, KartuGrafik, KartuKeamanan, KartuKejadian, KartuKelembapan, KartuKelompok, KartuSuhu, KartuTanpa, KartuUps, KartuRingkasan30, KepalaGrafik, Kotak, levelUps, tenang, type IdKartu, type Rentang, type Tingkat } from "@/components/dasbor/kartu";
+import { Heatmap, KartuCincin, KartuGrafik, KartuKeamanan, KartuKejadian, KartuKelembapan, KartuKelompok, KartuSuhu, KartuUps, KartuRingkasan30, KepalaGrafik, Kotak, levelUps, tenang, type IdKartu, type Rentang, type Tingkat } from "@/components/dasbor/kartu";
 import type { Ringkasan } from "@/lib/ringkasan";
 import { levelItem, levelKelembapan, levelSuhu, terburuk, type Level } from "@/lib/status";
 import { KODE_ITEM } from "@/config/kartu";
@@ -38,7 +39,7 @@ const SLIDE: Slide[] = [
     { id: "kelompok", area: "5 / 1 / 7 / 4" },
     { id: "heatmap", area: "5 / 4 / 7 / 7" },
     { id: "ringkasan", area: "5 / 7 / 7 / 10" },
-    { id: "tanpa", area: "5 / 10 / 7 / 13" },
+    { id: "internet", area: "5 / 10 / 7 / 13" },
   ] },
   { nama: "Riwayat", isi: [
     { id: "log", area: "1 / 1 / 7 / 10" },
@@ -46,18 +47,18 @@ const SLIDE: Slide[] = [
   ] },
 ];
 const JUDUL: Record<IdKartu, string> = {
-  suhu: "Suhu ruang", kelembapan: "Kelembapan", ups: "UPS", tanpa: "Hari tanpa kejadian",
+  suhu: "Suhu ruang", kelembapan: "Kelembapan", ups: "UPS", internet: "Kecepatan internet",
   grafik: "Suhu dan kelembapan", ringkasan: "Ringkasan 30 hari", cincin: "Pemeriksaan hari ini",
   kelompok: "Kartu Kontrol per kelompok", heatmap: "Kepatuhan 8 minggu", kejadian: "Kejadian terbaru",
   keamanan: "Keamanan mingguan", log: "Log pemeriksaan",
 };
 const TINGKAT: Partial<Record<IdKartu, Tingkat>> = {
   cincin: 1, suhu: 1, kelembapan: 1, ups: 1,
-  kelompok: 3, heatmap: 3, ringkasan: 3, tanpa: 3, keamanan: 3,
+  kelompok: 3, heatmap: 3, ringkasan: 3, internet: 3, keamanan: 3,
 };
 const ANGKA: IdKartu[] = ["suhu", "kelembapan", "ups"];
-// Lama tiap slide sebelum pindah otomatis: Sekarang 15 detik, Riwayat 30 detik (lebih lama agar log sempat dibaca).
-const DURASI = [15_000, 30_000];
+// Lama tiap slide sebelum pindah otomatis: 10 detik untuk Sekarang dan Riwayat.
+const DURASI = [10_000, 10_000];
 const JEDA_INTERAKSI = 30_000;
 const AMBIL = 60_000;
 const LOKAL = "rsdi-ringkasan";
@@ -261,7 +262,7 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
     ups: levelUps(d) === "normal" ? null : levelUps(d), kelompok: lvKartu === "normal" ? null : lvKartu,
   };
   const isi: Record<IdKartu, React.ReactNode> = {
-    suhu: <KartuSuhu d={d} />, kelembapan: <KartuKelembapan d={d} />, ups: <KartuUps d={d} />, tanpa: <KartuTanpa d={d} />,
+    suhu: <KartuSuhu d={d} />, kelembapan: <KartuKelembapan d={d} />, ups: <KartuUps d={d} />, internet: <KartuInternet />,
     grafik: <KartuGrafik d={d} rentang={rentang} />,
     ringkasan: <KartuRingkasan30 d={d} />,
     cincin: <KartuCincin d={d} />,
@@ -334,7 +335,7 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
         }}
         ring={d.level === "normal" ? null : d.level}
         center={<Mata ekspresi={ekspresi} className="h-[1.375rem] w-11" />}
-        logo={<span className="flex items-center px-1"><Image src="/logo-rsdi.png" alt="RSDI Kendal" width={661} height={224} priority unoptimized className="h-8 w-auto max-sm:h-7" /></span>}
+        logo={<Image src="/logo-rsdi.png" alt="RSDI Kendal" width={661} height={224} priority unoptimized className="h-11 w-auto max-sm:h-9" />}
         rightContent={<>
           {peringatan}
           {putus && (

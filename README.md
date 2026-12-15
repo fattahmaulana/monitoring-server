@@ -86,18 +86,19 @@ Buka `https://<domain>/` di TV, lalu tekan **F** untuk layar penuh.
 - **Slide 1, Sekarang**, tiga tingkat:
   - Tingkat 1 (dominan, angka 48–60 px): Pemeriksaan hari ini (5 kolom, 2 baris), Suhu ruang, Kelembapan, UPS beban. Tiap kartu angka punya bar 8 pemeriksaan terakhir dan perubahan dibanding sebelumnya.
   - Tingkat 2: grafik suhu dan kelembapan (8 kolom, rentang 7H/30H/3B/1T, garis abu = periode sebelumnya) dan Kejadian terbaru (4 kolom, dengan keadaan kosong yang jelas).
-  - Tingkat 3 (kecil, padat, aksen diredam ±65%): Kartu Kontrol per kelompok, Kepatuhan 8 minggu, Ringkasan 30 hari (suhu tertinggi, rata-rata kelembapan, pemeriksaan terisi/wajib, terlewat), Hari tanpa kejadian.
+  - Tingkat 3 (kecil, padat, aksen diredam ±65%): Kartu Kontrol per kelompok, Kepatuhan 8 minggu, Ringkasan 30 hari (suhu tertinggi, rata-rata kelembapan, pemeriksaan terisi/wajib, terlewat), Kecepatan internet.
 - **Slide 2, Riwayat:** **Log pemeriksaan** sebagai pusat (9 kolom) dan keamanan mingguan di sampingnya. Grafik 12 bulan dan heatmap 26 minggu sudah dihapus dari Riwayat.
-- **Pindah slide otomatis:** Sekarang tampil 15 detik, Riwayat 30 detik (agar log sempat dibaca), lalu kembali. Gerak kursor, klik, atau tombol keyboard menjeda 30 detik. Saat peringatan aktif, layar tetap di Sekarang. Ubah di konstanta `DURASI` pada `components/dasbor/dasbor.tsx`.
+- **Pindah slide otomatis:** tiap 10 detik (Sekarang lalu Riwayat, bergantian). Gerak kursor, klik, atau tombol keyboard menjeda 30 detik. Saat peringatan aktif, layar tetap di Sekarang. Ubah di konstanta `DURASI` (satu angka per slide) pada `components/dasbor/dasbor.tsx`.
 - **Tablet (768–1279 px):** 2 kolom, scroll biasa. **HP (<768 px):** 1 kolom. Urutan sama dengan prioritas di atas.
-- **Navbar notch** (satu-satunya header, 56 px): pulau logo di kiri, notch hitam di tengah berisi **Sekarang** dan **Riwayat**, dan pulau kanan berisi jam WIB, tombol tema, dan **Isi pemeriksaan**. Item navbar mengikuti slide; klik item memindah slide dan menjeda 30 detik. Di HP: menu laci dengan **Isi pemeriksaan** paling atas.
+- **Kecepatan internet** (kartu kecil kanan bawah): uji unduh 2 MB dari browser dashboard ke server ini lewat `/api/speedtest` (byte acak, tanpa data apa pun) plus latensi. Diulang tiap 15 menit (±190 MB/hari per layar), tombol uji ulang manual. Penilaian: ≥25 Mbps Cepat, ≥10 Cukup, di bawahnya Lambat. Ini mengukur koneksi layar ke Vercel, bukan jaringan server ruang server; upload tidak diukur dan akurasinya turun di atas ±200 Mbps. Tidak mempengaruhi status waspada/kritis.
+- **Navbar notch** (satu-satunya header, 56 px): logo RSDI Kendal (PNG transparan, tanpa kotak) di kiri, notch hitam di tengah berisi **Sekarang** dan **Riwayat**, dan pulau kanan berisi jam WIB, tombol tema, dan **Isi pemeriksaan**. Item navbar mengikuti slide; klik item memindah slide dan menjeda 30 detik. Di HP: menu laci dengan **Isi pemeriksaan** paling atas.
 - **Mata di notch** hanya hiasan (`aria-hidden`): mengikuti kursor, melirik tiap ±10 detik di TV, berkedip acak. Waspada: kelopak setengah turun dan cincin oranye tipis. Kritis: mata melebar dan cincin merah, satu denyut saat berubah. Popup terbuka: melihat ke bawah. Setelah simpan: menyipit senang 1,2 detik. Dengan *reduced motion* mata diam.
 - **Tanpa banner.** Saat waspada atau kritis **dari isian petugas**, hanya kartu yang terdampak diberi garis tipis warna status, ikon, dan label (mis. "Waspada +7,3 °C vs kemarin"). Di navbar muncul lencana kecil "⚠ n"; klik untuk melihat daftar peringatan.
 - **Tampilan tenang.** Data contoh tidak pernah memicu peringatan (tanpa garis status, tanpa warna oranye/merah, tidak masuk daftar kejadian). Riwayat ditampilkan netral: daftar kejadian tanpa warna status, ringkasan 30 hari tanpa kata status, dan grafik tanpa penanda oranye/merah di titik lama. Peringatan hanya muncul untuk isian petugas terbaru yang bermasalah.
 - Isi tiap kartu diukur. Jika ada yang tidak muat di tempatnya, kartu itu dipindah ke slide berikutnya, bukan dipotong atau di-scroll.
 
 **Pergantian slide**
-- Pindah otomatis tiap 15 detik dengan transisi 700 ms. Slide aktif ditandai di notch.
+- Pindah otomatis tiap 10 detik. Slide aktif ditandai di notch.
 - Ada status waspada atau kritis dari isian petugas: dashboard **terkunci di slide 1** sampai pulih.
 - Gerakan mouse atau sentuhan menjeda 30 detik. Slide juga berhenti selama popup Isi pemeriksaan terbuka.
 - Keyboard: **panah kiri/kanan** untuk pindah slide, **F** untuk layar penuh.
@@ -168,6 +169,7 @@ Perubahan variabel lingkungan baru berlaku setelah redeploy.
 - **Kartu Kontrol.** Akordeon A–E, satu kelompok terbuka, penghitung "3 dari 5 kelompok selesai". Semua item mulai "Belum dicek". **Tandai kelompok ini normal** hanya mengisi item yang belum dicek. Tombol simpan aktif setelah 18 item dinilai; item **Bermasalah** wajib bercatatan. Data UPS boleh kosong.
 - **Sudah diisi.** Sesi yang sudah diisi menampilkan "Pagi sudah diisi pukul 08.12" dengan tombol **Koreksi**. Koreksi tidak menghapus: nilai lama, nilai baru, petugas, waktu, dan alasan tercatat di riwayat koreksi.
 - **Susulan.** Isian setelah batas waktu (Pagi 11.00, Siang 16.00, Kartu 15.00, di `config/jadwal.ts`) ditandai **Susulan** dan wajib diberi alasan. Batasnya 31 hari ke belakang.
+- **Form ringkas.** Satu baris pilihan (Suhu Pagi, Suhu Siang, Kartu Kontrol, Keamanan) dengan status tiap pilihan; yang pertama belum terisi dipilih otomatis. Catatan dan kategori temuan tersembunyi di balik **Tambah catatan**. Nama petugas yang sudah diingat tampil satu baris dengan tombol Ubah. Latar belakang popup diburamkan.
 - **Draf dan nama.** Draf tersimpan otomatis di perangkat (localStorage) dan kembali saat popup dibuka lagi. Nama petugas diingat di perangkat itu. Waktu input selalu dari server.
 - **Menutup.** Esc dan tombol X selalu menutup; klik di luar hanya menutup jika form kosong. Popup menutup sendiri setelah 3 menit tanpa aktivitas.
 

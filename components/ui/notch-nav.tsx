@@ -27,17 +27,19 @@ export function NotchNav({ items, activeId, onActiveChange, position = "top", sh
   const [menu, setMenu] = useState(false);
   const tengah = Math.ceil(items.length / 2);
   const pegas = kurangi ? { duration: 0.15 } : { type: "spring" as const, stiffness: 520, damping: 38 };
-  const warnaRing = ring === "kritis" ? "0 0 0 1.5px var(--crit-fill)" : ring === "waspada" ? "0 0 0 1.5px var(--warn-fill)" : "0 0 0 1px rgba(255,255,255,0.06)";
+  const cincin = ring === "kritis" ? "0 0 0 1.5px var(--crit-fill)" : ring === "waspada" ? "0 0 0 1.5px var(--warn-fill)" : "0 0 0 1px rgba(255,255,255,0.08)";
+  // Cincin status + bayangan lembut + garis cahaya tipis di tepi bawah (kesan kaca gelap).
+  const warnaRing = `${cincin}, 0 12px 28px -10px rgba(0,0,0,0.55), inset 0 -1px 0 rgba(255,255,255,0.08)`;
 
   const tombol = (it: NotchItem) => {
     const aktif = it.id === activeId;
     const Ikon = it.icon;
     return (
       <button key={it.id} type="button" onClick={() => onActiveChange(it.id)} aria-current={aktif ? "page" : undefined}
-        className={`relative flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[0.75rem] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-notch-aktif ${aktif ? "text-notch-aktif-ink" : "text-[#F5F5F6]/70 hover:text-[#F5F5F6]"}`}>
+        className={`relative flex h-9 items-center gap-1.5 rounded-full px-4 text-[0.75rem] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-notch-aktif ${aktif ? "text-notch-aktif-ink" : "text-[#F5F5F6]/70 hover:text-[#F5F5F6]"}`}>
         {aktif && (kurangi
           ? <motion.span className="absolute inset-0 rounded-full bg-notch-aktif" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={pegas} />
-          : <motion.span layoutId="notch-aktif" className="absolute inset-0 rounded-full bg-notch-aktif" transition={pegas} />)}
+          : <motion.span layoutId="notch-aktif" className="absolute inset-0 rounded-full bg-notch-aktif shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]" transition={pegas} />)}
         <Ikon className="relative size-4" aria-hidden />
         <span className="relative">{it.label}</span>
         {it.badge && (
@@ -49,12 +51,12 @@ export function NotchNav({ items, activeId, onActiveChange, position = "top", sh
 
   const notch = (kecil: boolean) => (
     <motion.nav aria-label="Slide" key={ring ?? "normal"} data-ring={ring ?? "normal"}
-      className={`flex items-center rounded-b-[1.25rem] ${kecil ? "h-10 px-4" : "h-12 gap-1 px-2"}`}
-      style={{ background: NOTCH, boxShadow: warnaRing }}
+      className={`flex items-center rounded-b-[1.75rem] ${kecil ? "h-10 px-4" : "h-[3.25rem] gap-2 px-3"}`}
+      style={{ background: `linear-gradient(180deg, #0d0d10, ${NOTCH})`, boxShadow: warnaRing }}
       // Satu denyut saat status berubah menjadi kritis, lalu diam.
       initial={ring === "kritis" && !kurangi ? { scale: 1.06 } : false} animate={{ scale: 1 }} transition={{ duration: 0.5, ease: "easeOut" }}>
       {!kecil && items.slice(0, tengah).map(tombol)}
-      {center && <span className={`flex items-center ${kecil ? "" : "px-2"}`}>{center}</span>}
+      {center && <span className={`flex items-center ${kecil ? "" : "h-9 rounded-full bg-white/[0.06] px-3.5 ring-1 ring-inset ring-white/[0.08]"}`}>{center}</span>}
       {!kecil && items.slice(tengah).map(tombol)}
     </motion.nav>
   );
@@ -62,7 +64,7 @@ export function NotchNav({ items, activeId, onActiveChange, position = "top", sh
   const pulau = "flex h-12 items-center gap-2 rounded-full border px-4";
   return (
     <header data-position={position} className="relative z-30 flex h-14 shrink-0 items-start justify-between gap-3 px-4">
-      <div className="flex h-full translate-y-2 items-center">{showLogo && <div className={`${pulau} justify-center border-line-2 bg-white max-sm:px-3`}>{logo}</div>}</div>
+      <div className="flex h-full translate-y-2 items-center">{showLogo && <div className="flex h-12 items-center">{logo}</div>}</div>
 
       <div className="absolute top-0 left-1/2 -translate-x-1/2 max-md:hidden">{notch(false)}</div>
       <div className="absolute top-0 left-1/2 -translate-x-1/2 md:hidden">{notch(true)}</div>
