@@ -79,7 +79,7 @@ export function PanelIsi({ buka, setBuka, lebar, onTersimpan }: { buka: boolean;
   return (
     <Dialog open={buka} onOpenChange={setBuka}>
       <DialogContent showCloseButton={false} onInteractOutside={luar} onCloseAutoFocus={kembali}
-        className="flex max-h-[90dvh] w-full max-w-[min(720px,calc(100%-2rem))] flex-col gap-0 overflow-hidden rounded-2xl border border-line-2 bg-panel p-0 text-base text-ink ring-0 sm:max-w-[min(720px,calc(100%-2rem))]">
+        className="flex max-h-[90dvh] w-full max-w-[min(720px,calc(100%-2rem))] flex-col gap-0 overflow-hidden rounded-3xl border border-line-2 bg-panel p-0 text-base text-ink shadow-2xl ring-0 sm:max-w-[min(720px,calc(100%-2rem))]">
         <div className="flex shrink-0 items-start gap-3 border-b border-line px-6 py-4">
           <div className="min-w-0 flex-1">
             <DialogTitle className="text-xl font-semibold">{judul}</DialogTitle>

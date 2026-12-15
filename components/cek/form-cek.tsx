@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
-import { CalendarClock, CircleCheck, Circle, ClipboardCheck, ChevronDown, Loader2, ShieldCheck, Thermometer } from "lucide-react";
+import { CalendarClock, CircleCheck, Circle, ClipboardCheck, ChevronDown, Loader2, Plus, ShieldCheck, Sun, Sunrise, type LucideIcon } from "lucide-react";
 import { batalkanIsian, bukaForm, kirimIsian, type DataForm, type HasilKirim } from "@/app/aksi";
 import { DuaPilihan, Galat, InputAngka, Teks } from "@/components/cek/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -207,10 +207,20 @@ export function FormCek({ form, onTersimpan, onSelesai, onKotor }: {
 
   const pilihJenis = (j: Jenis, s?: Sesi) => { setJenis(j); if (s) setSesi(s); if (!lainHari) setTanggal(hariIni); };
   const jamIsi = (w?: string) => (w ? fmtJam(w) : null);
-  const chip = [
-    { label: "Pagi", w: data.suhu.find((r) => r.id === idSuhu(hariIni, "pagi"))?.waktu, st: statusSlot(hariIni, "pagi", false, now), pilih: () => pilihJenis("suhu", "pagi"), aktif: jenis === "suhu" && sesi === "pagi" && tanggal === hariIni },
-    { label: "Siang", w: data.suhu.find((r) => r.id === idSuhu(hariIni, "siang"))?.waktu, st: statusSlot(hariIni, "siang", false, now), pilih: () => pilihJenis("suhu", "siang"), aktif: jenis === "suhu" && sesi === "siang" && tanggal === hariIni },
-    { label: "Kartu Kontrol", w: data.kartu.find((r) => r.id === hariIni)?.waktu, st: statusSlot(hariIni, "kartu", false, now), pilih: () => pilihJenis("kartu"), aktif: jenis === "kartu" && tanggal === hariIni },
+  // Satu baris pilihan: apa yang mau diisi. Status tiap pilihan terlihat langsung.
+  const keamananIni = data.keamanan.find((r) => r.id === idMinggu(hariIni));
+  const pilihan: { label: string; Ikon: LucideIcon; ket: string; sudah: boolean; aktif: boolean; pilih: () => void }[] = [
+    ...(["pagi", "siang"] as Sesi[]).map((s) => {
+      const w = data.suhu.find((r) => r.id === idSuhu(hariIni, s))?.waktu;
+      return { label: `Suhu ${SESI_INFO[s].label}`, Ikon: s === "pagi" ? Sunrise : Sun, sudah: !!w, aktif: jenis === "suhu" && sesi === s,
+        ket: w ? `Sudah ${jamIsi(w)}` : namaLibur(hariIni) ? "Libur" : LABEL_SLOT[statusSlot(hariIni, s, false, now)], pilih: () => pilihJenis("suhu", s) };
+    }),
+    (() => {
+      const w = data.kartu.find((r) => r.id === hariIni)?.waktu;
+      return { label: "Kartu Kontrol", Ikon: ClipboardCheck, sudah: !!w, aktif: jenis === "kartu",
+        ket: w ? `Sudah ${jamIsi(w)}` : namaLibur(hariIni) ? "Libur" : LABEL_SLOT[statusSlot(hariIni, "kartu", false, now)], pilih: () => pilihJenis("kartu") };
+    })(),
+    { label: "Keamanan", Ikon: ShieldCheck, sudah: !!keamananIni, aktif: jenis === "keamanan", ket: keamananIni ? `Sudah ${jamIsi(keamananIni.waktu)}` : "Mingguan", pilih: () => pilihJenis("keamanan") },
   ];
 
   return (
@@ -219,50 +229,21 @@ export function FormCek({ form, onTersimpan, onSelesai, onKotor }: {
       <input type="text" name="situs" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 sm:px-6">
-        {/* Hari ini: ringkas, bisa diklik. */}
-        <div className="flex flex-wrap items-center gap-2" aria-label="Hari ini">
-          <span className="label-mono mr-1">Hari ini</span>
-          {chip.map((c) => (
-            <button key={c.label} type="button" onClick={c.pilih} aria-pressed={c.aktif}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-sm aria-pressed:border-brand-line aria-pressed:bg-brand-soft">
-              {c.w ? <CircleCheck className="size-4 text-ok" aria-hidden /> : <Circle className="size-4 text-ink-3" aria-hidden />}
-              <span className="font-medium">{c.label}</span>
-              <span className="text-ink-2">{c.w ? jamIsi(c.w) : namaLibur(hariIni) ? "Libur" : LABEL_SLOT[c.st]}</span>
+        <div role="radiogroup" aria-label="Yang akan diisi" className="grid grid-cols-4 gap-2 max-sm:grid-cols-2">
+          {pilihan.map((c) => (
+            <button key={c.label} type="button" role="radio" aria-checked={c.aktif} onClick={c.pilih}
+              className="flex min-h-[4.5rem] flex-col items-start justify-between gap-1 rounded-2xl border border-line-2 bg-panel px-3.5 py-3 text-left transition-colors hover:bg-panel-2 aria-checked:border-brand aria-checked:bg-brand-soft aria-checked:ring-1 aria-checked:ring-brand-line">
+              <c.Ikon className="size-5 text-ink-2" aria-hidden />
+              <span className="block font-semibold leading-tight">{c.label}</span>
+              <span className={`flex items-center gap-1 text-[0.8rem] ${c.sudah ? "text-ok" : "text-ink-2"}`}>
+                {c.sudah ? <CircleCheck className="size-3.5" aria-hidden /> : <Circle className="size-3.5" aria-hidden />}{c.ket}
+              </span>
             </button>
           ))}
         </div>
 
-        {/* Tiga pilihan besar. */}
-        <div role="radiogroup" aria-label="Jenis pemeriksaan" className="mt-4 grid grid-cols-3 gap-2 max-sm:grid-cols-1">
-          {(["suhu", "kartu", "keamanan"] as Jenis[]).map((j) => {
-            const Ikon = j === "suhu" ? Thermometer : j === "kartu" ? ClipboardCheck : ShieldCheck;
-            const sudah = j === "suhu" ? null : j === "kartu" ? data.kartu.find((r) => r.id === hariIni) : data.keamanan.find((r) => r.id === idMinggu(hariIni));
-            return (
-              <button key={j} type="button" role="radio" aria-checked={jenis === j} onClick={() => pilihJenis(j)}
-                className="flex min-h-16 items-center gap-3 rounded-xl border border-line-2 bg-panel px-4 py-3 text-left aria-checked:border-brand aria-checked:bg-brand-soft max-sm:min-h-sentuh">
-                <Ikon className="size-6 shrink-0 text-brand" aria-hidden />
-                <span className="min-w-0">
-                  <span className="block font-semibold">{JUDUL[j]}</span>
-                  <span className="block text-sm text-ink-2">
-                    {j === "suhu" ? "Pagi dan siang" : sudah ? `Sudah diisi ${jamIsi(sudah.waktu)}` : j === "kartu" ? "18 item, sekali sehari" : "5 item, sekali seminggu"}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
         {/* Tanggal: hari ini terkunci; susulan lewat tautan. */}
-        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
-          {jenis === "suhu" && (
-            <ToggleGroup type="single" variant="outline" value={sesi} onValueChange={(v) => v && setSesi(v as Sesi)} aria-label="Sesi" className="mr-2">
-              {(["pagi", "siang"] as Sesi[]).map((s) => (
-                <ToggleGroupItem key={s} value={s} className="h-sentuh px-5 text-base data-[state=on]:bg-brand data-[state=on]:text-brand-ink">
-                  {SESI_INFO[s].label} <span className="text-sm opacity-75">{SESI_INFO[s].jam}</span>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          )}
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
           {lainHari ? (
             <label className="flex items-center gap-2">
               <span className="font-medium">Tanggal</span>
@@ -324,12 +305,7 @@ export function FormCek({ form, onTersimpan, onSelesai, onKotor }: {
             <div className="mt-5 grid gap-4">
               {susulan && <Teks id="alasanSusulan" label="Alasan susulan" wajib nilai={f.alasanSusulan} ubah={(v) => ubah({ alasanSusulan: v }, "alasanSusulan")} galat={galat.alasanSusulan} />}
               {koreksi && <Teks id="alasanKoreksi" label="Alasan koreksi" wajib nilai={f.alasanKoreksi} ubah={(v) => ubah({ alasanKoreksi: v }, "koreksi.alasan")} galat={galat["koreksi.alasan"]} />}
-              <div>
-                <label htmlFor="petugas" className="block font-medium">Nama petugas <span className="text-crit">(wajib)</span></label>
-                <Input id="petugas" value={petugas} maxLength={60} autoComplete="name" onChange={(e) => { setPetugas(e.target.value); hapusGalat("petugas"); }}
-                  aria-invalid={!!galat.petugas} aria-describedby={galat.petugas ? "petugas-g" : "petugas-k"} aria-required className="mt-1.5 h-sentuh bg-bg" />
-                {galat.petugas ? <Galat id="petugas-g" teks={galat.petugas} /> : <p id="petugas-k" className="mt-1 text-sm text-ink-3">Diingat di perangkat ini. Tidak tampil di dashboard.</p>}
-              </div>
+              <Petugas nilai={petugas} ubah={(v) => { setPetugas(v); hapusGalat("petugas"); }} galat={galat.petugas} />
             </div>
           </>
         )}
@@ -393,8 +369,10 @@ function FormSuhu({ f, ubah, galat, awal }: SubProps & { awal: { suhu: number; r
       <InputAngka id="kelembapan" label="Kelembapan" satuan="%RH" langkah={1} awal={awal.rh} min={0} max={100} opsional
         nilai={f.kelembapan} ubah={(v) => ubah({ kelembapan: v }, "kelembapan")} galat={galat.kelembapan} level={levelKelembapan} />
       <div className="sm:col-span-2">
-        <Teks id="keterangan" label="Catatan" nilai={f.keterangan} ubah={(v) => ubah({ keterangan: v }, "keterangan")} galat={galat.keterangan} />
-        {f.keterangan.trim() && <Temuan f={f} ubah={ubah} />}
+        <Lipat terisi={!!f.keterangan.trim()}>
+          <Teks id="keterangan" label="Catatan" nilai={f.keterangan} ubah={(v) => ubah({ keterangan: v }, "keterangan")} galat={galat.keterangan} />
+          {f.keterangan.trim() && <Temuan f={f} ubah={ubah} />}
+        </Lipat>
       </div>
     </div>
   );
@@ -475,10 +453,10 @@ function FormKartu({ f, setF, ubah, galat, hapusGalat, buka, setBuka }: SubProps
           );
         })}
       </div>
-      <div className="mt-4">
+      <Lipat terisi={!!f.catatanUmum.trim()}>
         <Teks id="catatanUmum" label="Catatan" nilai={f.catatanUmum} ubah={(v) => ubah({ catatanUmum: v })} />
         {f.catatanUmum.trim() && <Temuan f={f} ubah={ubah} />}
-      </div>
+      </Lipat>
     </div>
   );
 }
@@ -504,7 +482,7 @@ function FormKeamanan({ f, setF, ubah, galat, hapusGalat }: SubProps & { setF: S
           </div>
         ))}
       </div>
-      <div className="mt-4"><Teks id="kUmum" label="Catatan umum" nilai={f.kUmum} ubah={(v) => ubah({ kUmum: v })} /></div>
+      <Lipat terisi={!!f.kUmum.trim()}><Teks id="kUmum" label="Catatan umum" nilai={f.kUmum} ubah={(v) => ubah({ kUmum: v })} /></Lipat>
     </div>
   );
 }
@@ -528,6 +506,38 @@ function Temuan({ f, ubah }: Pick<SubProps, "f" | "ubah">) {
           ))}
         </ToggleGroup>
       </div>
+    </div>
+  );
+}
+
+/** Catatan disembunyikan dulu agar form singkat; terbuka otomatis jika sudah ada isinya (misalnya dari draf). */
+function Lipat({ terisi, children }: { terisi: boolean; children: React.ReactNode }) {
+  const [b, setB] = useState(false);
+  if (!b && !terisi)
+    return (
+      <button type="button" onClick={() => setB(true)} className="mt-4 inline-flex min-h-sentuh items-center gap-1.5 rounded-xl px-1 text-sm font-medium text-brand hover:underline">
+        <Plus className="size-4" aria-hidden />Tambah catatan
+      </button>
+    );
+  return <div className="mt-4">{children}</div>;
+}
+
+/** Nama petugas: setelah diingat, cukup satu baris dengan tombol Ubah. */
+function Petugas({ nilai, ubah, galat }: { nilai: string; ubah: (v: string) => void; galat?: string }) {
+  const [edit, setEdit] = useState(false);
+  if (nilai.trim() && !edit && !galat)
+    return (
+      <p className="flex min-h-sentuh items-center gap-2 rounded-xl bg-panel-2 px-4 text-ink-2">
+        Petugas: <span className="font-semibold text-ink">{nilai}</span>
+        <button type="button" onClick={() => setEdit(true)} className="ml-auto text-sm font-medium text-brand hover:underline">Ubah</button>
+      </p>
+    );
+  return (
+    <div>
+      <label htmlFor="petugas" className="block font-medium">Nama petugas <span className="text-crit">(wajib)</span></label>
+      <Input id="petugas" value={nilai} maxLength={60} autoComplete="name" onChange={(e) => ubah(e.target.value)}
+        aria-invalid={!!galat} aria-describedby={galat ? "petugas-g" : "petugas-k"} aria-required className="mt-1.5 h-sentuh bg-bg" />
+      {galat ? <Galat id="petugas-g" teks={galat} /> : <p id="petugas-k" className="mt-1 text-sm text-ink-3">Diingat di perangkat ini. Tidak tampil di dashboard.</p>}
     </div>
   );
 }

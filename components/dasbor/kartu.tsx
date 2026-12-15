@@ -19,7 +19,7 @@ import { SESI_INFO, fmt1, fmtJam, fmtTanggal, fmtTanggalPendek, geserHari, senin
 const Grafik = dynamic(() => import("@/components/dasbor/grafik").then((m) => m.Grafik), { ssr: false, loading: () => <div className="h-full" /> });
 
 const DAY = 86400_000;
-export type IdKartu = "suhu" | "kelembapan" | "ups" | "tanpa" | "grafik" | "ringkasan" | "cincin" | "kelompok" | "heatmap" | "kejadian" | "keamanan" | "log";
+export type IdKartu = "suhu" | "kelembapan" | "ups" | "internet" | "grafik" | "ringkasan" | "cincin" | "kelompok" | "heatmap" | "kejadian" | "keamanan" | "log";
 /** 1 = dominan, 2 = sedang, 3 = diredam (kecil, padat, aksen redup). */
 export type Tingkat = 1 | 2 | 3;
 
@@ -165,39 +165,6 @@ export function KartuUps({ d }: { d: Ringkasan }) {
   );
 }
 
-const HARI6 = ["Sn", "Sl", "Rb", "Km", "Jm", "Sb"];
-/** Hari tanpa kejadian, dengan titik Senin sampai Sabtu minggu ini. */
-export function KartuTanpa({ d }: { d: Ringkasan }) {
-  const terakhir = d.kejadian[0];
-  const n = terakhir ? Math.round((Date.parse(d.hariIni) - Date.parse(terakhir.tanggal)) / DAY) : null;
-  const senin = seninDari(d.hariIni);
-  const ada = new Set(d.kejadian.map((k) => k.tanggal));
-  const teks = { nanti: "belum lewat", kejadian: "ada kejadian", aman: "tanpa kejadian" } as const;
-  const hari = HARI6.map((h, i) => {
-    const t = geserHari(senin, i);
-    return { h, t, k: (t > d.hariIni ? "nanti" : ada.has(t) ? "kejadian" : "aman") as keyof typeof teks };
-  });
-  return (
-    <div className="flex h-full min-h-0 flex-col justify-between gap-2">
-      <p className="flex items-baseline gap-1.5">
-        <Digit teks={n == null ? "≥365" : String(n)} className="text-[1.5rem] leading-none font-semibold text-ink" />
-        <span className="text-ink-2">hari</span>
-      </p>
-      <p className="text-ink-2">{terakhir ? `Terakhir ${terakhir.kode}, ${fmtTanggalPendek(terakhir.tanggal)}` : "Tidak ada kejadian setahun"}</p>
-      <ul className="grid grid-cols-6 gap-1.5" aria-label="Minggu ini">
-        {hari.map((x) => (
-          <li key={x.t} className="flex flex-col items-center gap-1" title={`${fmtTanggal(x.t)}: ${teks[x.k]}`}>
-            <span className="font-mono text-[0.583rem] text-ink-3">{x.h}</span>
-            {/* Bentuk berbeda, bukan hanya warna: penuh = aman, cincin tebal = ada kejadian, cincin tipis = belum lewat. */}
-            <span className={`block size-2.5 rounded-full ${x.k === "aman" ? "bg-brand" : x.k === "kejadian" ? "border-2 border-ink-2" : "border border-line-2"}`} aria-hidden />
-            <span className="sr-only">{teks[x.k]}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 // ---------- Ringkasan 30 hari (kartu ringkas, menggantikan carousel) ----------
 
 export function KartuRingkasan30({ d }: { d: Ringkasan }) {
@@ -305,8 +272,8 @@ export function KartuCincin({ d }: { d: Ringkasan }) {
   const persen = wajib ? Math.round((selesai / wajib) * 100) : null;
   const R = [90, 74, 58];
   return (
-    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-center gap-4 max-xl:grid-cols-1">
-      <figure className="mx-auto w-full max-w-[8.5rem] max-xl:max-w-[12rem]">
+    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-center gap-6 max-xl:grid-cols-1">
+      <figure className="mx-auto w-full max-w-[min(8.5rem,16vh)] max-xl:max-w-[12rem]">
         <span className="relative block aspect-square">
         <svg viewBox="0 0 200 200" className="size-full -rotate-90" aria-hidden>
           {baris.map((b, i) => (
@@ -320,14 +287,14 @@ export function KartuCincin({ d }: { d: Ringkasan }) {
         </svg>
         <span className="absolute inset-0 grid place-content-center" aria-hidden>
           <span className="flex items-baseline justify-center gap-0.5">
-            <Digit teks={persen == null ? "–" : String(persen)} className="text-[2rem] leading-none font-semibold text-ink" />
-            {persen != null && <span className="text-[0.75rem] text-ink-2">%</span>}
+            <Digit teks={persen == null ? "–" : String(persen)} className="text-[1.5rem] leading-none font-semibold text-ink" />
+            {persen != null && <span className="text-[0.625rem] text-ink-2">%</span>}
           </span>
         </span>
         </span>
         <figcaption className="mt-2 text-center text-[0.75rem] text-ink-2">{d.libur ? `Libur: ${d.libur}` : `${selesai} dari ${wajib} selesai`}</figcaption>
       </figure>
-      <ul className="flex min-w-0 flex-col">
+      <ul className="flex min-w-0 flex-col justify-center">
         {baris.map((b) => (
           <li key={b.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
             <IkonBulat Ikon={b.Ikon} level={b.status === "terlewat" || b.status === "perlu" ? "waspada" : "normal"} />

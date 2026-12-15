@@ -25,7 +25,7 @@ export function InputAngka({ id, label, satuan, nilai, ubah, galat, level, langk
   return (
     <div>
       <label htmlFor={id} className="block font-medium">
-        {label} <span className="font-normal text-ink-2">({satuan}{opsional ? ", boleh kosong" : ""})</span>
+        {label} <span className="font-normal text-ink-2">({satuan})</span>
       </label>
       <div className="mt-1.5 flex items-center gap-2">
         <button type="button" className={tombol} onClick={() => geser(-1)} aria-label={`Kurangi ${label.toLowerCase()} ${String(langkah).replace(".", ",")}`}><Minus className="size-5" aria-hidden /></button>
@@ -35,7 +35,7 @@ export function InputAngka({ id, label, satuan, nilai, ubah, galat, level, langk
         <button type="button" className={tombol} onClick={() => geser(1)} aria-label={`Tambah ${label.toLowerCase()} ${String(langkah).replace(".", ",")}`}><Plus className="size-5" aria-hidden /></button>
       </div>
       <div id={`${id}-ket`} className="mt-1 min-h-5 text-sm" aria-live="polite">
-        {galat ? <Galat teks={galat} /> : v != null && level ? <StatusLevel level={level(v)} /> : <span className="text-ink-3">Rentang {min}–{max}</span>}
+        {galat ? <Galat teks={galat} /> : v != null && level ? <StatusLevel level={level(v)} /> : <span className="text-ink-3">Rentang {min}–{max}{opsional ? ", boleh kosong" : ""}</span>}
       </div>
     </div>
   );
