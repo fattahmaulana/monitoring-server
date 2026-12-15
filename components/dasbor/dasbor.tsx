@@ -334,7 +334,7 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
         }}
         ring={d.level === "normal" ? null : d.level}
         center={<Mata ekspresi={ekspresi} className="h-[1.375rem] w-11" />}
-        logo={<Image src="/logo-rsdi.png" alt="RSDI Kendal" width={661} height={224} priority unoptimized className="h-10 w-auto max-sm:h-8" />}
+        logo={<span className="flex items-center px-1"><Image src="/logo-rsdi.png" alt="RSDI Kendal" width={661} height={224} priority unoptimized className="h-8 w-auto max-sm:h-7" /></span>}
         rightContent={<>
           {peringatan}
           {putus && (
