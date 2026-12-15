@@ -1,161 +1,184 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion, type Variants } from "motion/react";
-import { BatasGalat, PANEL, type IdPanel } from "@/components/dasbor/panel";
-import { EfekRak, type RakGL } from "@/components/dasbor/rak";
-import { Digit } from "@/components/dasbor/digit";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useTheme } from "next-themes";
+import { ChevronUp, ClipboardCheck, Gauge, History, Moon, Sun, TriangleAlert, WifiOff } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { StatusLevel } from "@/components/status";
+import { LogPemeriksaan } from "@/components/dasbor/log";
+import { NotchNav } from "@/components/ui/notch-nav";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Jam } from "@/components/jam";
-import { IKON_LEVEL, IkonWaspada } from "@/components/ikon";
-import { WARNA_LEVEL } from "@/components/status";
-import { SLIDESHOW } from "@/config/slideshow";
+import { PanelIsi } from "@/components/dasbor/panel-isi";
+import { Mata, type Ekspresi } from "@/components/dasbor/mata";
+import { Heatmap, KartuCincin, KartuGrafik, KartuKeamanan, KartuKejadian, KartuKelembapan, KartuKelompok, KartuSuhu, KartuTahun, KartuTanpa, KartuUps, KartuRingkasan30, KepalaGrafik, Kotak, levelUps, tenang, type IdKartu, type Rentang, type Tingkat } from "@/components/dasbor/kartu";
 import type { Ringkasan } from "@/lib/ringkasan";
-import { LABEL_LEVEL } from "@/lib/status";
-import { fmt1, fmtJam, fmtWaktu, menitJakarta } from "@/lib/time";
+import { levelItem, levelKelembapan, levelSuhu, terburuk, type Level } from "@/lib/status";
+import { KODE_ITEM } from "@/config/kartu";
+import { fmtTanggalPendek, menitJakarta } from "@/lib/time";
 
-type Slide = { kolom: IdPanel[][]; lebar: string };
-/** Kandidat tata letak, dari paling padat ke paling longgar. Dipilih yang pertama muat tanpa memotong isi. */
-const TATA: Slide[][] = [
-  [{ kolom: [["kondisi", "perangkat"], ["kartu"], ["grafik", "tahun"]], lebar: "1fr 1.2fr 1.3fr" }],
-  [{ kolom: [["kondisi"], ["kartu"], ["perangkat"]], lebar: "1fr 1.4fr 1fr" }, { kolom: [["grafik"], ["tahun"]], lebar: "1fr 1fr" }],
-  [{ kolom: [["kondisi"], ["kartu"]], lebar: "1fr 1.5fr" }, { kolom: [["perangkat"], ["grafik"]], lebar: "1fr 1.6fr" }, { kolom: [["tahun"]], lebar: "1fr" }],
-  (["kondisi", "kartu", "perangkat", "grafik", "tahun"] as IdPanel[]).map((p) => ({ kolom: [[p]], lebar: "1fr" })),
+// ---------- Slide ----------
+type Tempat = { id: IdKartu; area: string };
+type Slide = { nama: string; isi: Tempat[] };
+/** Grid 12 kolom × 6 baris pada 1920×1080 (gridArea: baris-mulai / kolom-mulai / baris-akhir / kolom-akhir). */
+// Urutan isi = urutan prioritas di tablet (2 kolom) dan HP (1 kolom).
+const SLIDE: Slide[] = [
+  { nama: "Sekarang", isi: [
+    // Tingkat 1: paling dominan.
+    { id: "cincin", area: "1 / 1 / 3 / 6" },
+    { id: "suhu", area: "1 / 6 / 3 / 8" },
+    { id: "kelembapan", area: "1 / 8 / 3 / 10" },
+    { id: "ups", area: "1 / 10 / 3 / 13" },
+    // Tingkat 2.
+    { id: "grafik", area: "3 / 1 / 5 / 9" },
+    { id: "kejadian", area: "3 / 9 / 5 / 13" },
+    // Tingkat 3: kecil dan diredam.
+    { id: "kelompok", area: "5 / 1 / 7 / 4" },
+    { id: "heatmap", area: "5 / 4 / 7 / 7" },
+    { id: "ringkasan", area: "5 / 7 / 7 / 10" },
+    { id: "tanpa", area: "5 / 10 / 7 / 13" },
+  ] },
+  { nama: "Riwayat 1 tahun", isi: [
+    { id: "tahun", area: "1 / 1 / 3 / 9" },
+    { id: "keamanan", area: "1 / 9 / 3 / 13" },
+    { id: "log", area: "3 / 1 / 7 / 9" },
+    { id: "kepatuhan", area: "3 / 9 / 7 / 13" },
+  ] },
 ];
-const URUT: IdPanel[] = ["kondisi", "kartu", "perangkat", "grafik", "tahun"];
-const EASE = [0.22, 1, 0.36, 1] as const;
+const JUDUL: Record<IdKartu, string> = {
+  suhu: "Suhu ruang", kelembapan: "Kelembapan", ups: "UPS", tanpa: "Hari tanpa kejadian",
+  grafik: "Suhu dan kelembapan", ringkasan: "Ringkasan 30 hari", cincin: "Pemeriksaan hari ini",
+  kelompok: "Kartu Kontrol per kelompok", heatmap: "Kepatuhan 8 minggu", kejadian: "Kejadian terbaru",
+  tahun: "Riwayat 12 bulan", keamanan: "Keamanan mingguan", kepatuhan: "Kepatuhan 26 minggu", log: "Log pemeriksaan",
+};
+const TINGKAT: Partial<Record<IdKartu, Tingkat>> = {
+  cincin: 1, suhu: 1, kelembapan: 1, ups: 1,
+  kelompok: 3, heatmap: 3, ringkasan: 3, tanpa: 3, keamanan: 3, kepatuhan: 3,
+};
+const ANGKA: IdKartu[] = ["suhu", "kelembapan", "ups"];
+const DURASI = 15_000;
+const JEDA_INTERAKSI = 30_000;
+const AMBIL = 60_000;
 const LOKAL = "rsdi-ringkasan";
 const GESER: [number, number][] = [[0, 0], [2, 0], [2, 2], [0, 2]];
 
-/** Pertahankan referensi bagian yang tidak berubah supaya hanya angka yang berubah yang bergerak. */
+/** Pertahankan referensi bagian yang tidak berubah: kartu canvas tidak digambar ulang tanpa perlu. */
 function stabil(lama: Ringkasan, baru: Ringkasan): Ringkasan {
   const out = { ...baru } as Record<string, unknown>;
   for (const k of Object.keys(baru) as (keyof Ringkasan)[])
     if (JSON.stringify(lama[k]) === JSON.stringify(baru[k])) out[k] = lama[k];
   return out as Ringkasan;
 }
-
-/** Milidetik sampai jam WIB berikutnya (misal 0 = tengah malam). */
-const sampaiJam = (jam: number, menit = 0) => {
+/** Milidetik sampai jam WIB berikutnya. */
+const sampaiJam = (jam: number) => {
   const now = new Date();
   const kini = menitJakarta(now) * 60_000 + now.getSeconds() * 1000;
-  const target = (jam * 60 + menit) * 60_000;
-  return ((target - kini + 86400_000) % 86400_000) || 86400_000;
+  return ((jam * 3_600_000 - kini + 86_400_000) % 86_400_000) || 86_400_000;
 };
 
 export function Dasbor({ awal }: { awal: Ringkasan }) {
   const [d, setD] = useState(awal);
   const [putus, setPutus] = useState(false);
-  const [lebar, setLebar] = useState<boolean | null>(null);
-  const [tata, setTata] = useState<number | null>(null);
-  const [coba, setCoba] = useState<number | null>(0);
-  const [i, setI] = useState(0);
-  const [jeda, setJeda] = useState(false);
-  const [kontrol, setKontrol] = useState(false);
-  const [malam, setMalam] = useState(false);
+  const [lebar, setLebar] = useState<boolean | null>(null); // ≥1280 px: grid slide TV/laptop
+  const [sedang, setSedang] = useState(true); // ≥768 px: popup berupa dialog, bukan laci
+  const [segarLog, setSegarLog] = useState(0);
+  const [idx, setIdx] = useState(0);
+  const [jedaUser, setJedaUser] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [senang, setSenang] = useState(false);
+  const [pindah, setPindah] = useState<IdKartu[]>([]);
   const [geser, setGeser] = useState(0);
-  const [gl, setGl] = useState<RakGL | null>(null);
+  const [rentang, setRentang] = useState<Rentang>("30H");
   const kurangi = useReducedMotion();
+  const { resolvedTheme, setTheme } = useTheme();
   const rootRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const ukurRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const ambilRef = useRef<() => void>(() => {});
   const muatUlang = useRef(false);
-  const jumlahSlide = useRef(1);
 
-  // ---------- Tata letak ----------
+  // ---------- Layar ----------
   useEffect(() => {
-    const mq = matchMedia("(min-width: 1024px)");
-    const set = () => setLebar(mq.matches);
+    const mq = matchMedia("(min-width: 1280px)"), mqs = matchMedia("(min-width: 768px)");
+    const set = () => { setLebar(mq.matches); setSedang(mqs.matches); setPindah([]); };
     set();
-    mq.addEventListener("change", set);
-    return () => mq.removeEventListener("change", set);
+    mq.addEventListener("change", set); mqs.addEventListener("change", set);
+    const ro = () => setPindah([]);
+    window.addEventListener("resize", ro);
+    return () => { mq.removeEventListener("change", set); mqs.removeEventListener("change", set); window.removeEventListener("resize", ro); };
   }, []);
 
-  // Ukur ulang saat ukuran layar berubah. Lapisan lama tetap tampil sampai yang baru terpilih: tanpa kedipan.
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el || !lebar) return;
-    let t: ReturnType<typeof setTimeout>;
-    let ukuranLama = "";
-    const ro = new ResizeObserver(([e]) => {
-      const u = `${Math.round(e.contentRect.width)}x${Math.round(e.contentRect.height)}`;
-      if (u === ukuranLama) return;
-      ukuranLama = u;
-      clearTimeout(t);
-      t = setTimeout(() => setCoba(0), 150);
-    });
-    ro.observe(el);
-    return () => { ro.disconnect(); clearTimeout(t); };
-  }, [lebar]);
+  // Slide 3 hanya ada jika ada kartu yang tidak muat di tempatnya.
+  const slides = useMemo<Slide[]>(() => {
+    const s = SLIDE.map((x) => ({ ...x, isi: x.isi.filter((t) => !pindah.includes(t.id)) }));
+    if (pindah.length) s.push({ nama: "Lanjutan", isi: pindah.map((id) => ({ id, area: "auto" })) });
+    return s;
+  }, [pindah]);
+  const n = slides.length;
+  const i = idx % n;
+  const terkunci = d.level !== "normal"; // waspada atau kritis: tetap di slide 1 sampai pulih
+  const jeda = panel || jedaUser;
+  // Interaksi pointer atau tombol: jeda 30 detik sejak interaksi terakhir.
+  const tJeda = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const jedakan = useCallback(() => {
+    setJedaUser(true);
+    clearTimeout(tJeda.current);
+    tJeda.current = setTimeout(() => setJedaUser(false), JEDA_INTERAKSI);
+  }, []);
 
+  // Ukur: kartu yang isinya melebihi tempatnya dipindah ke slide berikutnya. Tidak pernah membuat scroll.
   useLayoutEffect(() => {
-    if (coba === null || !lebar || !ukurRef.current) return;
-    const panel = [...ukurRef.current.querySelectorAll<HTMLElement>("[data-panel]")];
-    const muat = panel.length > 0 && panel.every((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1);
-    if (muat || coba === TATA.length - 1) {
-      setTata((lama) => { if (lama !== coba) setI(0); return coba; });
-      setCoba(null);
-    } else setCoba(coba + 1);
-  }, [coba, lebar, d]);
-
-  // Slide yang memuat masalah tampil lebih dulu dan lebih lama.
-  const panelMasalah = useMemo(() => new Set<IdPanel>([...d.masalah.map((m) => m.panel), ...(d.dataLama ? ["kondisi" as const] : [])]), [d.masalah, d.dataLama]);
-  const slides = useMemo(() => {
-    const s = (tata === null ? [] : TATA[tata]).map((sl) => {
-      const isi = sl.kolom.flat();
-      const masalah = isi.some((p) => panelMasalah.has(p));
-      const dasar = isi.includes("grafik") ? SLIDESHOW.durasiGrafik : SLIDESHOW.durasi;
-      return { ...sl, isi, masalah, durasi: masalah ? dasar * SLIDESHOW.faktorMasalah : dasar };
-    });
-    return [...s.filter((x) => x.masalah), ...s.filter((x) => !x.masalah)];
-  }, [tata, panelMasalah]);
-  useEffect(() => { jumlahSlide.current = lebar ? slides.length : 1; }, [slides.length, lebar]);
-  const idx = slides.length ? i % slides.length : 0;
-  const slide = slides[idx];
-
-  const pindah = useCallback((n: number) => {
-    if (muatUlang.current) return location.reload(); // versi baru atau jadwal 03.00: muat ulang di antara slide
-    setI((x) => (x + n + slides.length) % Math.max(1, slides.length));
-  }, [slides.length]);
-
-  const layarPenuh = useCallback(() => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else rootRef.current?.requestFullscreen().catch(() => {});
-  }, []);
-
-  // ---------- Kontrol ----------
-  useEffect(() => {
-    let t: ReturnType<typeof setTimeout>;
-    const gerak = () => { setKontrol(true); clearTimeout(t); t = setTimeout(() => setKontrol(false), SLIDESHOW.kontrolHilang); };
-    const tombol = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && e.target.closest("button") && (e.key === " " || e.key === "Enter")) return;
-      if (e.key === " ") { e.preventDefault(); setJeda((x) => !x); gerak(); }
-      else if (e.key === "ArrowRight") { pindah(1); gerak(); }
-      else if (e.key === "ArrowLeft") { pindah(-1); gerak(); }
-      else if (e.key === "f" || e.key === "F") layarPenuh();
-    };
-    window.addEventListener("mousemove", gerak);
-    window.addEventListener("keydown", tombol);
-    return () => { window.removeEventListener("mousemove", gerak); window.removeEventListener("keydown", tombol); clearTimeout(t); };
-  }, [pindah, layarPenuh]);
-
-  // Jeda berakhir sendiri setelah 2 menit supaya layar tidak tertahan selamanya.
-  useEffect(() => {
-    if (!jeda) return;
-    const t = setTimeout(() => setJeda(false), SLIDESHOW.jedaMaksimal);
+    if (!lebar || !mainRef.current) return;
+    const t = setTimeout(() => {
+      const lebih = [...mainRef.current!.querySelectorAll<HTMLElement>("[data-kartu]")]
+        .filter((el) => el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2)
+        .map((el) => el.dataset.kartu as IdKartu)
+        .filter((id) => id !== "log") // log punya scroll sendiri
+        .filter((id) => !pindah.includes(id) && slides[i]?.nama !== "Lanjutan");
+      if (lebih.length) setPindah((p) => [...p, ...lebih]);
+    }, 800);
     return () => clearTimeout(t);
-  }, [jeda]);
+  }, [lebar, i, d, pindah, slides]);
+
+  // ---------- Pergantian slide ----------
+  const ke = useCallback((x: number) => {
+    if (muatUlang.current) return location.reload(); // versi baru atau jadwal 03.00: muat ulang di antara slide
+    setIdx(((x % n) + n) % n);
+  }, [n]);
+
+  useEffect(() => {
+    if (!lebar || jeda) return;
+    if (terkunci) { if (i !== 0) ke(0); return; }
+    const t = setTimeout(() => ke(i + 1), DURASI);
+    return () => clearTimeout(t);
+  }, [lebar, jeda, terkunci, i, ke]);
+
+  useEffect(() => {
+    const tombol = (e: KeyboardEvent) => {
+      if (panel || (e.target instanceof HTMLElement && e.target.closest("input, textarea, [role=dialog]"))) return;
+      if (e.key === "ArrowRight") { ke(i + 1); jedakan(); }
+      else if (e.key === "ArrowLeft") { ke(i - 1); jedakan(); }
+      else if (e.key === "f" || e.key === "F") { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else rootRef.current?.requestFullscreen().catch(() => {}); }
+    };
+    window.addEventListener("pointerdown", jedakan);
+    window.addEventListener("pointermove", jedakan);
+    window.addEventListener("keydown", tombol);
+    return () => { window.removeEventListener("pointerdown", jedakan); window.removeEventListener("pointermove", jedakan); window.removeEventListener("keydown", tombol); };
+  }, [i, ke, panel, jedakan]);
 
   // ---------- Data 24 jam ----------
   useEffect(() => {
-    let hidup = true;
+    let hidup = true, gagal = 0;
     let t: ReturnType<typeof setTimeout>;
-    let gagal = 0;
+    // Server merender ulang halaman (misalnya setelah isian disimpan): pakai data barunya. Tanpa ini data baru
+    // baru tampil di pengambilan berikutnya (60 detik), karena pengambilan yang sedang berjalan dibatalkan di bawah.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sinkron dengan prop dari server
+    setD((x) => (awal.dibuat > x.dibuat ? stabil(x, awal) : x));
     try {
       const s = localStorage.getItem(LOKAL);
       const lokal = s ? (JSON.parse(s) as Ringkasan) : null;
-      // Halaman dimuat ulang saat offline: pakai ringkasan terakhir di perangkat jika lebih baru.
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage hanya bisa dibaca setelah mount
-      if (lokal && lokal.dibuat > awal.dibuat) { setD((x) => stabil(x, lokal)); setCoba(0); }
+      // Dimuat ulang saat offline: pakai ringkasan terakhir di perangkat jika lebih baru.
+      if (lokal && lokal.dibuat > awal.dibuat) setD((x) => stabil(x, lokal));
     } catch { /* abaikan data lokal rusak */ }
 
     const ambil = async () => {
@@ -166,45 +189,33 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
         const baru = (await r.json()) as Ringkasan;
         if (!hidup) return;
         setD((x) => stabil(x, baru));
-        setCoba(0); // data baru bisa mengubah tinggi panel: ukur lagi
         setPutus(false);
         gagal = 0;
-        try { localStorage.setItem(LOKAL, JSON.stringify(baru)); } catch { /* penuh: abaikan */ }
-        if (baru.versi && baru.versi !== process.env.NEXT_PUBLIC_VERSI) {
-          muatUlang.current = true;
-          if (jumlahSlide.current <= 1) location.reload();
-        }
+        try { localStorage.setItem(LOKAL, JSON.stringify(baru)); } catch { /* penuh */ }
+        if (baru.versi && baru.versi !== process.env.NEXT_PUBLIC_VERSI) muatUlang.current = true;
       } catch {
         if (!hidup) return;
         gagal++;
         setPutus(true);
       }
-      // Coba lagi bertahap saat gagal: 10 dtk, 20, 40, ... maksimal 5 menit.
-      if (hidup) t = setTimeout(ambil, gagal ? Math.min(300_000, 10_000 * 2 ** (gagal - 1)) : SLIDESHOW.ambilData);
+      // Gagal: coba lagi 10 dtk, 20, 40, ... maksimal 5 menit.
+      if (hidup) t = setTimeout(ambil, gagal ? Math.min(300_000, 10_000 * 2 ** (gagal - 1)) : AMBIL);
     };
-    t = setTimeout(ambil, SLIDESHOW.ambilData);
+    ambilRef.current = ambil;
+    t = setTimeout(ambil, AMBIL);
 
-    // Ganti hari pukul 00.00 WIB (status libur ikut berganti).
-    let tHari: ReturnType<typeof setTimeout>;
+    let tHari: ReturnType<typeof setTimeout>, tPagi: ReturnType<typeof setTimeout>;
     const jadwalHari = () => { tHari = setTimeout(() => { ambil(); jadwalHari(); }, sampaiJam(0) + 5_000); };
     jadwalHari();
     // Muat ulang pukul 03.00 WIB, hanya jika server bisa dijangkau.
-    let tPagi: ReturnType<typeof setTimeout>;
     const jadwalPagi = () => {
       tPagi = setTimeout(async () => {
-        try {
-          if ((await fetch("/api/ringkasan", { method: "HEAD", cache: "no-store" })).ok) {
-            muatUlang.current = true;
-            if (jumlahSlide.current <= 1) location.reload();
-          }
-        } catch { /* server tidak terjangkau: tetap tampilkan data terakhir */ }
+        try { if ((await fetch("/api/ringkasan", { method: "HEAD", cache: "no-store" })).ok) muatUlang.current = true; } catch { /* tetap tampilkan data terakhir */ }
         jadwalPagi();
       }, sampaiJam(3));
     };
     jadwalPagi();
-
-    const online = () => ambil();
-    const offline = () => setPutus(true);
+    const online = () => ambil(), offline = () => setPutus(true);
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
     return () => {
@@ -213,9 +224,16 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
       window.removeEventListener("online", online);
       window.removeEventListener("offline", offline);
     };
-  }, [awal.dibuat]);
+  }, [awal]);
 
-  // Wake Lock, tema malam, geser anti burn-in, service worker untuk muat ulang saat offline.
+  // Muat ulang tertunda (versi baru, 03.00): dilakukan saat slide berganti, atau langsung jika slide terkunci/HP.
+  useEffect(() => {
+    const t = setInterval(() => { if (muatUlang.current && (terkunci || !lebar) && !panel) location.reload(); }, 30_000);
+    return () => clearInterval(t);
+  }, [terkunci, lebar, panel]);
+
+  // Wake Lock, redup malam, geser anti burn-in, service worker.
+  const [malam, setMalam] = useState(false);
   useEffect(() => {
     let kunci: WakeLockSentinel | null = null;
     const minta = async () => {
@@ -224,182 +242,149 @@ export function Dasbor({ awal }: { awal: Ringkasan }) {
     };
     minta();
     document.addEventListener("visibilitychange", minta);
-    const cekMalam = () => { const m = menitJakarta(new Date()); setMalam(m >= 21 * 60 || m < 5 * 60); };
-    cekMalam();
-    const tMalam = setInterval(cekMalam, 60_000);
+    const cek = () => { const m = menitJakarta(new Date()); setMalam(m >= 21 * 60 || m < 5 * 60); };
+    cek();
+    const tMalam = setInterval(cek, 60_000);
     const tGeser = setInterval(() => setGeser((g) => (g + 1) % GESER.length), 10 * 60_000);
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-    return () => {
-      document.removeEventListener("visibilitychange", minta);
-      kunci?.release().catch(() => {});
-      clearInterval(tMalam); clearInterval(tGeser);
-    };
+    return () => { document.removeEventListener("visibilitychange", minta); kunci?.release().catch(() => {}); clearInterval(tMalam); clearInterval(tGeser); };
   }, []);
+  useEffect(() => { document.documentElement.classList.toggle("redup", malam); }, [malam]);
 
-  // Efek WebGL (rak 3D): dimuat paling akhir, setelah data pertama tampil. Satu canvas untuk seluruh umur halaman.
-  // Tidak dimuat di HP, saat gerak dikurangi, atau dengan ?efek=off. FPS rendah atau konteks hilang -> versi statis.
-  useEffect(() => {
-    if (!lebar || kurangi || new URLSearchParams(location.search).get("efek") === "off") return;
-    let g: (RakGL & { dispose: () => void }) | null = null;
-    let batal = false;
-    const t = setTimeout(async () => {
-      const { buatRakGL } = await import("@/components/dasbor/rak-gl");
-      if (batal) return;
-      g = buatRakGL(() => { g?.dispose(); g = null; setGl(null); });
-      setGl(g);
-    }, 1000);
-    return () => { batal = true; clearTimeout(t); g?.dispose(); setGl(null); };
-  }, [lebar, kurangi]);
-
-  // ---------- Tampilan ----------
-  const varianWadah: Variants = {
-    masuk: {}, tampil: { transition: { staggerChildren: 0.06 } }, keluar: { transition: { staggerChildren: 0.06 } },
+  // Sorot kartu hanya saat ringkasan bermasalah karena isian petugas asli (bukan data contoh atau riwayat).
+  const lvSuhu: Level = d.suhu ? tenang(d.suhu.contoh, levelSuhu(d.suhu.nilai)) : "normal";
+  const lvKartu: Level = d.kartu ? tenang(d.kartu.contoh, terburuk(KODE_ITEM.map((c) => levelItem(c, d.kartu!.items[c])))) : "normal";
+  const lvRh: Level = d.suhu?.kelembapan == null ? "normal" : tenang(d.suhu.contoh, levelKelembapan(d.suhu.kelembapan));
+  const sorot: Partial<Record<IdKartu, Level | null>> = {
+    suhu: lvSuhu === "normal" ? null : lvSuhu, kelembapan: lvRh === "normal" ? null : lvRh,
+    ups: levelUps(d) === "normal" ? null : levelUps(d), kelompok: lvKartu === "normal" ? null : lvKartu,
   };
-  const varianPanel: Variants = kurangi
-    ? { masuk: { opacity: 0 }, tampil: { opacity: 1, transition: { duration: 0.15 } }, keluar: { opacity: 0, transition: { duration: 0.15 } } }
-    : {
-        masuk: { opacity: 0, x: 32, clipPath: "inset(0 100% 0 0)" },
-        tampil: { opacity: 1, x: 0, clipPath: "inset(0 0% 0 0)", transition: { duration: 0.5, ease: EASE } },
-        keluar: { opacity: 0, x: -32, clipPath: "inset(0 0 0 100%)", transition: { duration: 0.28, ease: EASE } },
-      };
-  const kondisiTampil = !lebar || !!slide?.isi.includes("kondisi");
-  const Ikon = IKON_LEVEL[d.level];
-  const bisaSlide = !!lebar && slides.length > 1;
+  const isi: Record<IdKartu, React.ReactNode> = {
+    suhu: <KartuSuhu d={d} />, kelembapan: <KartuKelembapan d={d} />, ups: <KartuUps d={d} />, tanpa: <KartuTanpa d={d} />,
+    grafik: <KartuGrafik d={d} rentang={rentang} />,
+    ringkasan: <KartuRingkasan30 d={d} />,
+    cincin: <KartuCincin d={d} />,
+    kelompok: <KartuKelompok d={d} />,
+    heatmap: <Heatmap d={d} minggu={8} tegak />,
+    kejadian: <KartuKejadian d={d} />,
+    tahun: <KartuTahun d={d} />,
+    keamanan: <KartuKeamanan d={d} />,
+    kepatuhan: <Heatmap d={d} minggu={26} tegak />,
+    log: <LogPemeriksaan segar={segarLog} hariIni={d.hariIni} contoh={d.dataContoh} />,
+  };
+  const kanan: Partial<Record<IdKartu, React.ReactNode>> = {
+    grafik: <KepalaGrafik d={d} rentang={rentang} setRentang={setRentang} />,
+    kelompok: d.kartu && !d.kartu.hariIni ? <span className="label-mono">Kartu {fmtTanggalPendek(d.kartu.tanggal)}</span> : undefined,
+  };
+  // Tablet (2 kolom) dan HP (1 kolom): tinggi tetap untuk grafik dan log; kartu lebar mengisi 2 kolom di tablet.
+  const ALIR: Partial<Record<IdKartu, string>> = {
+    cincin: "md:max-xl:col-span-2", grafik: "max-xl:h-[30rem] md:max-xl:col-span-2", tahun: "max-xl:h-[26rem] md:max-xl:col-span-2",
+    log: "max-xl:h-[42rem] md:max-xl:col-span-2", suhu: "max-xl:h-[12rem]", kelembapan: "max-xl:h-[12rem]", ups: "max-xl:h-[12rem]",
+    kejadian: "max-xl:min-h-[12rem]",
+  };
+  const kotak = (t: Tempat, grid: boolean) => (
+    <Kotak key={t.id} id={t.id} judul={JUDUL[t.id]} kanan={kanan[t.id]} sorot={sorot[t.id]} polos={ANGKA.includes(t.id)} tingkat={TINGKAT[t.id]}
+      className={ALIR[t.id] ?? ""} {...(grid && t.area !== "auto" ? { style: { gridArea: t.area } } : {})}>
+      {isi[t.id]}
+    </Kotak>
+  );
+  const ekspresi: Ekspresi = senang ? "senang" : panel ? "bawah" : d.level;
+  const tombolTema = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={resolvedTheme === "light" ? "Ganti ke mode gelap" : "Ganti ke mode terang"} className="size-8 rounded-full text-ink"
+          onClick={() => setTheme(resolvedTheme === "light" ? "dark" : "light")}>
+          {/* Ikon dipilih lewat CSS (kelas .dark), sama di server dan browser. */}
+          <Moon className="dark:hidden" /><Sun className="hidden dark:block" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent><span className="dark:hidden">Mode gelap</span><span className="hidden dark:inline">Mode terang</span></TooltipContent>
+    </Tooltip>
+  );
+  // Peringatan aktif: lencana kecil "⚠ n" di navbar, daftar lengkap saat diklik. Tanpa banner.
+  const peringatan = d.masalah.length > 0 && (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={`${d.masalah.length} peringatan aktif, lihat daftar`}
+          className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 font-mono text-[0.75rem] font-semibold ${d.level === "kritis" ? "border-crit/50 bg-crit-soft text-crit" : "border-warn/50 bg-warn-soft text-warn"}`}>
+          <TriangleAlert className="size-3.5" aria-hidden />{d.masalah.length}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 border-line-2 bg-panel text-ink">
+        <p className="mb-2 font-semibold">Peringatan aktif</p>
+        <ul className="grid gap-2 text-sm">
+          {d.masalah.map((m) => <li key={m.kunci}><StatusLevel level={m.level} teks={m.judul} /></li>)}
+        </ul>
+        <p className="mt-3 text-xs text-ink-2">{d.kalimat}</p>
+      </PopoverContent>
+    </Popover>
+  );
 
+  const tampil = slides[i];
   return (
-    <div ref={rootRef} className={`dasbor ${malam ? "tema-malam" : ""} flex min-h-dvh flex-col bg-bg text-ink lg:h-dvh lg:overflow-hidden`}
+    <div ref={rootRef} className="flex min-h-dvh flex-col bg-bg text-ink xl:h-dvh xl:overflow-hidden"
       style={{ transform: `translate(${GESER[geser][0]}px, ${GESER[geser][1]}px)` }}>
-      <EfekRak.Provider value={gl}>
-      <LayoutGroup>
-        {/* Bilah tetap di semua slide */}
-        <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line px-5 py-2.5">
-          <div className="leading-tight">
-            <p className="font-semibold">RSDI Kendal</p>
-            <p className="text-[0.833rem] text-ink-2">Ruang server</p>
-          </div>
-          <div className="flex min-w-[6.5rem] items-baseline gap-1 text-[1.6rem] font-medium">
-            {d.suhu && !kondisiTampil && (
-              <><span className="sr-only">Suhu terakhir</span><motion.span layoutId="suhu-utama" className="inline-block"><Digit teks={fmt1(d.suhu.nilai)} /></motion.span><span className="text-[1rem] text-ink-2">°C</span></>
-            )}
-          </div>
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.p key={d.level} className={`flex items-center gap-1.5 font-semibold ${WARNA_LEVEL[d.level]}`}
-              initial={{ clipPath: "inset(0 100% 0 0)" }} animate={{ clipPath: "inset(0 0% 0 0)" }} exit={{ opacity: 0 }}
-              transition={{ duration: kurangi ? 0.15 : 0.7, ease: EASE }}>
-              <Ikon className={`size-[1.1em] ${d.level === "kritis" ? "denyut" : ""}`} />Status {LABEL_LEVEL[d.level].toLowerCase()}
-            </motion.p>
-          </AnimatePresence>
-          <p className="text-[0.833rem] text-ink-2">
-            {d.waktuDataTerakhir ? <>Data terakhir {fmtWaktu(d.waktuDataTerakhir)}</> : "Belum ada data"}
-            {putus && <span className="ml-2 font-medium text-warn">· Koneksi terputus, data per {fmtJam(d.dibuat)} WIB. Mencoba lagi…</span>}
-          </p>
-          <div className="ml-auto flex items-center gap-5">
-            {d.dataContoh && <span className="rounded-sm border border-warn-fill px-2 py-0.5 text-[0.833rem] font-medium text-warn">Data contoh</span>}
-            {d.libur && <span className="text-[0.833rem] font-medium text-ink-2">Libur: {d.libur}</span>}
-            <Link href="/cek" className="text-[0.833rem] font-medium text-ink-2 underline-offset-4 hover:underline lg:hidden">Isi cek</Link>
-            <Jam tanggal={false} className="text-[1.5rem]" />
-          </div>
-        </header>
+      {/* Navbar notch 56 px: logo, notch hitam dengan slide dan mata, jam, tema, tombol isi. */}
+      <NotchNav position="top" showLogo showRightContent
+        items={[{ id: "sekarang", label: "Sekarang", icon: Gauge }, { id: "riwayat", label: "Riwayat", icon: History }]}
+        activeId={lebar === false ? null : i === 0 ? "sekarang" : "riwayat"}
+        onActiveChange={(id) => {
+          jedakan();
+          if (lebar) ke(id === "sekarang" ? 0 : 1);
+          else document.querySelector(`[data-kartu=${id === "sekarang" ? "suhu" : "tahun"}]`)?.scrollIntoView({ behavior: kurangi ? "auto" : "smooth" });
+        }}
+        ring={d.level === "normal" ? null : d.level}
+        center={<Mata ekspresi={ekspresi} className="h-[1.375rem] w-11" />}
+        logo={<span className="flex items-center gap-2"><ChevronUp className="size-5 text-brand max-sm:hidden" strokeWidth={3} aria-hidden /><span className="text-[0.75rem] font-semibold uppercase tracking-[0.22em] max-sm:tracking-[0.08em]">RSDI Kendal</span></span>}
+        rightContent={<>
+          {peringatan}
+          {putus && (
+            <Tooltip>
+              <TooltipTrigger asChild><span tabIndex={0} className="flex items-center text-ink-2"><WifiOff className="size-4" aria-hidden /><span className="sr-only">Terputus</span></span></TooltipTrigger>
+              <TooltipContent>Koneksi ke server terputus. Data terakhir tetap tampil, dicoba lagi otomatis.</TooltipContent>
+            </Tooltip>
+          )}
+          {d.dataLama && d.level === "normal" && (
+            <Tooltip>
+              <TooltipTrigger asChild><span tabIndex={0} className="rounded-full border border-line-2 px-2 py-0.5 text-[0.625rem] text-ink-2">Data lama</span></TooltipTrigger>
+              <TooltipContent>{d.dataLama}</TooltipContent>
+            </Tooltip>
+          )}
+          <Jam tanggal={false} className="font-mono text-[0.833rem]" />
+          {tombolTema}
+          <Button onClick={() => setPanel(true)} className="h-8 rounded-full px-3.5 font-semibold"><ClipboardCheck aria-hidden />Isi pemeriksaan</Button>
+        </>}
+        mobileMenu={<>
+          {peringatan && <div className="flex items-center justify-between rounded-xl border border-line px-4 py-2"><span>Peringatan</span>{peringatan}</div>}
+          <Button onClick={() => setPanel(true)} className="h-12 w-full rounded-xl text-base font-semibold"><ClipboardCheck aria-hidden />Isi pemeriksaan</Button>
+          <div className="flex items-center justify-between rounded-xl border border-line px-4 py-1.5"><Jam tanggal={false} className="font-mono" />{tombolTema}</div>
+        </>} />
 
-        {/* Banner masalah tetap terlihat di semua slide */}
-        {(d.level !== "normal" || d.dataLama) && (
-          <div role="alert" className={`flex items-start gap-3 px-5 py-2 font-medium ${
-            d.level === "kritis" ? "bg-crit-fill text-white" : "bg-warn-soft text-warn"}`}>
-            {d.level === "kritis" ? <Ikon className="denyut mt-[0.15em] size-[1.2em] shrink-0" /> : <IkonWaspada className="mt-[0.15em] size-[1.2em] shrink-0" />}
-            <p>
-              {d.level !== "normal" ? d.kalimat : d.dataLama}
-              {d.masalah.length > 1 && <span className="font-normal"> · {d.masalah.slice(1, 4).map((m) => m.judul).join(" · ")}{d.masalah.length > 4 ? ` · dan ${d.masalah.length - 4} lainnya` : ""}</span>}
-              {d.level !== "normal" && d.dataLama && <span className="font-normal"> · {d.dataLama}</span>}
-            </p>
-          </div>
-        )}
-
-        {bisaSlide && (
-          <div className="h-[3px] bg-line" aria-hidden>
-            <div key={`${idx}-${slides.length}-${slide?.durasi}`} className="h-full origin-left bg-accent"
-              style={{ animation: `progres ${slide?.durasi}ms linear forwards`, animationPlayState: jeda ? "paused" : "running" }}
-              onAnimationEnd={() => pindah(1)} />
-          </div>
-        )}
-
-        {lebar === false && (
-          <main className="divide-y divide-line">
-            {URUT.map((p, i) => { const C = PANEL[p]; const isi = <BatasGalat key={p} nama={p}><C d={d} /></BatasGalat>; return i === 0 ? isi : <Tunda key={p}>{isi}</Tunda>; })}
-          </main>
-        )}
-
-        {lebar !== false && (
-          <main ref={stageRef} className={`relative min-h-0 flex-1 ${tata === null ? "invisible" : ""}`}
-            aria-roledescription={bisaSlide ? "slideshow" : undefined} aria-label={bisaSlide ? `Slide ${idx + 1} dari ${slides.length}` : undefined}>
-            {coba !== null && lebar && (
-              <div ref={ukurRef} aria-hidden className="pointer-events-none invisible absolute inset-0">
-                {TATA[coba].map((sl, si) => <IsiSlide key={si} slide={sl} d={d} ukur />)}
-              </div>
-            )}
-            {slide && (
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={`${tata}-${idx}`} className="absolute inset-0" initial="masuk" animate="tampil" exit="keluar" variants={varianWadah}>
-                  <IsiSlide slide={slide} d={d} varian={varianPanel} />
-                </motion.div>
-              </AnimatePresence>
-            )}
-          </main>
-        )}
-      </LayoutGroup>
-      </EfekRak.Provider>
-
-      {lebar && (
-        <div className={`fixed bottom-4 right-4 flex gap-1 rounded-md border border-line-2 bg-panel p-1 transition-opacity duration-300 ${kontrol ? "opacity-100" : "pointer-events-none opacity-0"}`}
-          aria-label="Kontrol slide" role="toolbar" onFocus={() => setKontrol(true)}>
-          {bisaSlide && <>
-            <Tombol label="Sebelumnya (panah kiri)" onClick={() => pindah(-1)}><path d="M15 6l-6 6 6 6" /></Tombol>
-            <Tombol label={jeda ? "Lanjut (spasi)" : "Jeda (spasi)"} onClick={() => setJeda((x) => !x)}>{jeda ? <path d="M8 5v14l11-7z" /> : <path d="M9 5v14M15 5v14" />}</Tombol>
-            <Tombol label="Berikutnya (panah kanan)" onClick={() => pindah(1)}><path d="M9 6l6 6-6 6" /></Tombol>
-          </>}
-          <Tombol label="Layar penuh (F)" onClick={layarPenuh}><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></Tombol>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** HP: panel di bawah layar baru dirender saat hampir terlihat, supaya halaman cepat siap dipakai. */
-function Tunda({ children }: { children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [tampil, setTampil] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setTampil(true); io.disconnect(); } }, { rootMargin: "400px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return <div ref={ref} className={tampil ? undefined : "min-h-[60vh]"}>{tampil && children}</div>;
-}
-
-function IsiSlide({ slide, d, ukur = false, varian }: { slide: Slide; d: Ringkasan; ukur?: boolean; varian?: Variants }) {
-  return (
-    <div className="absolute inset-0 grid" style={{ gridTemplateColumns: slide.lebar }}>
-      {slide.kolom.map((kol, ci) => (
-        <div key={ci} className="flex min-h-0 min-w-0 flex-col border-l border-line first:border-l-0">
-          {kol.map((p) => {
-            const C = PANEL[p];
-            return (
-              <motion.div key={p} variants={varian} className="flex min-h-0 min-w-0 flex-[1_1_auto] flex-col overflow-hidden border-t border-line first:border-t-0">
-                <BatasGalat nama={p}><C d={d} ukur={ukur} layoutSuhu={!ukur} /></BatasGalat>
+      {lebar === false ? (
+        // Tablet 2 kolom, HP 1 kolom: scroll biasa, tanpa slide otomatis, urutan prioritas sama.
+        <motion.main ref={mainRef} className="grid gap-3 p-3 md:grid-flow-row-dense md:grid-cols-2 md:p-4" initial="awal" animate="tampil" transition={{ staggerChildren: 0.04 }}>
+          {SLIDE.flatMap((s) => s.isi).map((t) => kotak(t, false))}
+        </motion.main>
+      ) : (
+        <main ref={mainRef} className={`relative min-h-0 flex-1 ${lebar === null ? "invisible" : ""}`} aria-roledescription="slideshow" aria-label={`${tampil?.nama}, slide ${i + 1} dari ${n}`}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={tampil?.nama} className={`absolute inset-0 grid gap-3 p-6 ${tampil?.nama === "Lanjutan" ? "grid-cols-2 grid-rows-1" : "grid-cols-12 grid-rows-6"}`}
+              initial={kurangi ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={kurangi ? { opacity: 0 } : { opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
+              <motion.div className="contents" initial="awal" animate="tampil" transition={{ staggerChildren: 0.04 }}>
+                {tampil?.isi.map((t) => kotak(t, true))}
               </motion.div>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      )}
 
-function Tombol({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} aria-label={label} title={label} className="grid size-11 place-items-center rounded-md text-ink-2 hover:bg-line hover:text-ink">
-      <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{children}</svg>
-    </button>
+      <PanelIsi buka={panel} setBuka={setPanel} lebar={sedang} onTersimpan={() => {
+        ambilRef.current();
+        setSegarLog((x) => x + 1);
+        setSenang(true);
+        setTimeout(() => setSenang(false), 1200);
+      }} />
+    </div>
   );
 }

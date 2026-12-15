@@ -1,12 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE_SESI, tokenValid } from "@/lib/sesi";
 
-/** Halaman petugas wajib sesi PIN. Dashboard "/" tetap publik. */
+/** Hanya ada satu halaman: "/". Semua path lain (termasuk /cek, /riwayat, /laporan, /tv) diarahkan ke sana. */
 export function proxy(req: NextRequest) {
-  if (tokenValid(req.cookies.get(COOKIE_SESI)?.value)) return NextResponse.next();
-  if (req.method !== "GET") return new NextResponse("Sesi berakhir. Masuk ulang dengan PIN.", { status: 401 });
-  const ke = req.nextUrl.pathname + req.nextUrl.search;
-  return NextResponse.redirect(new URL(`/masuk?ke=${encodeURIComponent(ke)}`, req.url));
+  return NextResponse.redirect(new URL("/", req.url));
 }
 
-export const config = { matcher: ["/cek/:path*", "/riwayat/:path*", "/laporan/:path*"] };
+// Kecualikan "/", API, aset Next.js, dan berkas di public/.
+export const config = { matcher: ["/((?!api/|_next/|sw\\.js$|robots\\.txt$|favicon\\.ico$|icon\\.svg$).+)"] };

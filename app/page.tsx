@@ -6,7 +6,7 @@ import { getRingkasan, waktuUji } from "@/lib/ringkasan-server";
 /** Dashboard 24 jam. Publik, tanpa PIN: hanya menerima ringkasan dari server. */
 export default function Beranda({ searchParams }: PageProps<"/">) {
   return (
-    <Suspense fallback={<p className="p-6 text-ink-2">Memuat data ruang server…</p>}>
+    <Suspense fallback={<p className="p-6 text-ink-2" aria-busy="true">Memuat data ruang server…</p>}>
       <Isi searchParams={searchParams} />
     </Suspense>
   );

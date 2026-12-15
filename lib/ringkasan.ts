@@ -16,7 +16,7 @@ export type Ringkasan = {
   hariIni: string;
   libur: string | null;
   dataContoh: boolean;
-  suhu: { nilai: number; kelembapan: number | null; tanggal: string; sesi: Sesi; waktu: string } | null;
+  suhu: { nilai: number; kelembapan: number | null; tanggal: string; sesi: Sesi; waktu: string; contoh: boolean } | null;
   suhuSebelumnya: { nilai: number; kelembapan: number | null } | null;
   level: Level;
   kalimat: string;
@@ -25,15 +25,20 @@ export type Ringkasan = {
   waktuDataTerakhir: string | null;
   sesiHariIni: { sesi: Sesi; status: StatusSlot; suhu: number | null; kelembapan: number | null; level: Level | null }[];
   kartuStatus: StatusSlot;
-  kartu: { tanggal: string; hariIni: boolean; items: Record<KodeItem, "normal" | "masalah">; ups: KartuRecord["ups"] | null } | null;
+  kartu: { tanggal: string; hariIni: boolean; items: Record<KodeItem, "normal" | "masalah">; ups: KartuRecord["ups"] | null; contoh: boolean } | null;
   keamanan: "sudah" | "belum" | "libur";
+  /** 8 minggu terakhir (lama ke baru): selesai atau belum saja, tanpa rincian item. */
+  keamananMinggu: { senin: string; status: "sudah" | "belum" | "libur" }[];
   /** [waktu ms, suhu, kelembapan]; null = sesi terlewat (garis terputus). Hari libur tidak punya titik. */
   titik: [number, number | null, number | null][];
   /** [waktu ms, beban %, cadangan menit] dari Kartu Kontrol 30 hari, hanya yang diisi. */
   upsTitik: [number, number, number][];
-  kejadian: { id: string; waktu: string; judul: string; level: Level }[];
+  /** kode: kode item Kartu Kontrol, atau Suhu, RH, UPS. */
+  kejadian: { id: string; kode: string; tanggal: string; waktu: string; judul: string; level: Level }[];
   kepatuhan: HariKepatuhan[];
 };
+
+const KODE_KEJADIAN: Record<string, string> = { suhu: "Suhu", kelembapan: "RH", cadangan: "UPS", beban: "UPS" };
 
 const labelSesi = (r: { tanggal: string; sesi: Sesi }, hariIni: string) =>
   r.tanggal === hariIni ? `sesi ${SESI_INFO[r.sesi].label}` : `${fmtTanggalPendek(r.tanggal)}, sesi ${SESI_INFO[r.sesi].label}`;
@@ -58,8 +63,10 @@ export function ringkas(semua: Data, now: Date, versi = ""): Ringkasan {
     for (let i = list.length - 2; i >= 0 && fn(list[i]).some((m) => m.kunci === kunci); i--) awal = list[i];
     return awal;
   };
-  const mSuhu = s ? masalahSuhu(s) : [];
-  const mKartu = k ? masalahKartu(k) : [];
+  // Data contoh tidak pernah memicu peringatan: status hanya dari isian petugas.
+  const asli = (r: { sumber: string }) => r.sumber !== "contoh";
+  const mSuhu = s && asli(s) ? masalahSuhu(s) : [];
+  const mKartu = k && asli(k) ? masalahKartu(k) : [];
   const masalah = urutMasalah([...mSuhu, ...mKartu]);
   const level = levelDari(masalah);
 
@@ -87,6 +94,7 @@ export function ringkas(semua: Data, now: Date, versi = ""): Ringkasan {
     }
   }
   const dataLama = !terlewat ? null
+    : !s ? "Belum ada isian pemeriksaan suhu dari petugas"
     : `Data sudah lama: ${terlewat >= 60 ? "lebih dari 30 hari" : `${terlewat} sesi`} tidak diisi${s ? `, isian terakhir ${fmtWaktu(s.waktuInput)}` : ""}`;
   if (dataLama && !masalah.length && s) kalimat = "Ruang server normal pada pemeriksaan terakhir";
 
@@ -106,14 +114,17 @@ export function ringkas(semua: Data, now: Date, versi = ""): Ringkasan {
     .map((r) => [pada(r.tanggal, [9, 0]).getTime(), r.ups!.bebanPersen, r.ups!.estimasiCadanganMenit]);
 
   const kejadian: Ringkasan["kejadian"] = [
-    ...d.suhu.flatMap((r) => masalahSuhu(r).map((m) => ({ id: `${r.id}-${m.kunci}`, t: r.waktuInput, waktu: fmtWaktu(r.waktuInput), judul: m.judul, level: m.level }))),
-    ...d.kartu.flatMap((r) => masalahKartu(r).map((m) => ({ id: `${r.id}-${m.kunci}`, t: r.waktuInput, waktu: fmtWaktu(r.waktuInput), judul: m.judul, level: m.level }))),
-  ].sort((a, b) => b.t.localeCompare(a.t)).slice(0, 8).map(({ id, waktu, judul, level }) => ({ id, waktu, judul, level }));
+    ...d.suhu.filter(asli).flatMap((r) => masalahSuhu(r).map((m) => ({ id: `${r.id}-${m.kunci}`, t: r.waktuInput, tanggal: r.tanggal, waktu: fmtWaktu(r.waktuInput), judul: m.judul, level: m.level, kode: KODE_KEJADIAN[m.kunci] ?? m.kunci }))),
+    ...d.kartu.filter(asli).flatMap((r) => masalahKartu(r).map((m) => ({ id: `${r.id}-${m.kunci}`, t: r.waktuInput, tanggal: r.tanggal, waktu: fmtWaktu(r.waktuInput), judul: m.judul, level: m.level, kode: KODE_KEJADIAN[m.kunci] ?? m.kunci }))),
+  ].sort((a, b) => b.t.localeCompare(a.t)).slice(0, 12).map(({ id, kode, tanggal, waktu, judul, level }) => ({ id, kode, tanggal, waktu, judul, level }));
 
+  const idKeamanan = new Set(d.keamanan.map((r) => r.id));
+  const statusMinggu = (senin: string) => {
+    if (idKeamanan.has(idMinggu(senin))) return "sudah" as const;
+    for (let t = senin; t <= hariIni && t < geserHari(senin, 7); t = geserHari(t, 1)) if (!namaLibur(t)) return "belum" as const;
+    return "libur" as const;
+  };
   const senin = seninDari(hariIni);
-  const keamananAda = d.keamanan.some((r) => r.id === idMinggu(hariIni));
-  let adaHariKerja = false;
-  for (let t = senin; t <= hariIni; t = geserHari(t, 1)) if (!namaLibur(t)) adaHariKerja = true;
 
   return {
     dibuat: now.toISOString(),
@@ -121,7 +132,7 @@ export function ringkas(semua: Data, now: Date, versi = ""): Ringkasan {
     hariIni,
     libur: namaLibur(hariIni),
     dataContoh: d.suhu.some((r) => r.sumber === "contoh") || d.kartu.some((r) => r.sumber === "contoh"),
-    suhu: s && { nilai: s.suhu, kelembapan: s.kelembapan ?? null, tanggal: s.tanggal, sesi: s.sesi, waktu: s.waktuInput },
+    suhu: s && { nilai: s.suhu, kelembapan: s.kelembapan ?? null, tanggal: s.tanggal, sesi: s.sesi, waktu: s.waktuInput, contoh: !asli(s) },
     suhuSebelumnya: sPrev && { nilai: sPrev.suhu, kelembapan: sPrev.kelembapan ?? null },
     level,
     kalimat,
@@ -136,8 +147,9 @@ export function ringkas(semua: Data, now: Date, versi = ""): Ringkasan {
       };
     }),
     kartuStatus: statusSlot(hariIni, "kartu", kartuById.has(hariIni), now),
-    kartu: k && { tanggal: k.tanggal, hariIni: k.tanggal === hariIni, items: k.items, ups: k.ups ?? null },
-    keamanan: keamananAda ? "sudah" : adaHariKerja ? "belum" : "libur",
+    kartu: k && { tanggal: k.tanggal, hariIni: k.tanggal === hariIni, items: k.items, ups: k.ups ?? null, contoh: !asli(k) },
+    keamanan: statusMinggu(senin),
+    keamananMinggu: Array.from({ length: 8 }, (_, i) => geserHari(senin, (i - 7) * 7)).map((m) => ({ senin: m, status: statusMinggu(m) })),
     titik,
     upsTitik,
     kejadian,

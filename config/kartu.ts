@@ -35,6 +35,15 @@ const SEMUA_ITEM = (KELOMPOK_KARTU as readonly { item: readonly (readonly [KodeI
 export const KODE_ITEM = SEMUA_ITEM.map((i) => i[0]);
 export const LABEL_ITEM = Object.fromEntries(SEMUA_ITEM) as Record<KodeItem, string>;
 
+/** Nama pendek item untuk dashboard TV; nama lengkap tetap dipakai di form, riwayat, dan laporan. */
+export const SINGKAT_ITEM: Record<KodeItem, string> = {
+  A1: "Server hidup", A2: "Lampu warning", A3: "Event Viewer", A4: "Harddisk",
+  B1: "Kabel LAN", B2: "Switch", B3: "Router", B4: "Modem", B5: "Akses router",
+  C1: "SIMRS", C2: "Auto backup", C3: "Internet server", C4: "Aplikasi",
+  D1: "Lampu UPS", D2: "UPS > 30 menit", D3: "Stabilizer",
+  E1: "Perangkat menyala", E2: "AC",
+};
+
 /** Item yang tampil di panel perangkat dashboard. */
 export const ITEM_PERANGKAT = ["D1", "D2", "D3", "E2", "C1", "C2"] as const satisfies readonly KodeItem[];
 

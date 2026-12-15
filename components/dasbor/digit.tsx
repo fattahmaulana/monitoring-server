@@ -13,7 +13,7 @@ export function Digit({ teks, className = "" }: { teks: string; className?: stri
         if (!/\d/.test(c)) return <span key={key} aria-hidden>{c}</span>;
         return (
           <span key={key} aria-hidden className="relative inline-block h-[1em] w-[0.6em] overflow-hidden">
-            <span className="absolute inset-x-0 top-0 flex flex-col transition-transform duration-700 ease-ukur" style={{ transform: `translateY(-${Number(c) * 10}%)` }}>
+            <span className="absolute inset-x-0 top-0 flex flex-col transition-transform duration-[650ms] ease-ukur" style={{ transform: `translateY(-${Number(c) * 10}%)` }}>
               {"0123456789".split("").map((d) => <span key={d} className="h-[1em] text-center">{d}</span>)}
             </span>
           </span>

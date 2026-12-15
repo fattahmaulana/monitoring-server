@@ -1,38 +1,41 @@
 "use client";
 import { useId } from "react";
 import { motion, useReducedMotion } from "motion/react";
+import { CircleAlert, Minus, Plus } from "lucide-react";
 import { StatusLevel } from "@/components/status";
-import { parseDesimal } from "@/lib/time";
+import { fmt1, parseDesimal } from "@/lib/time";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { Level } from "@/lib/status";
 
+/** Pesan galat: ikon + teks, terhubung ke kolom lewat aria-describedby. */
 export function Galat({ id, teks }: { id?: string; teks?: string }) {
-  return teks ? <p id={id} className="mt-1 text-sm font-medium text-crit">{teks}</p> : null;
+  return teks ? <p id={id} className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-crit"><CircleAlert className="size-4 shrink-0" aria-hidden />{teks}</p> : null;
 }
 
-export function Bagian({ judul, children }: { judul: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-6 border-t border-line pt-4">
-      <h2 className="mb-3 text-sm font-semibold text-ink-2">{judul}</h2>
-      {children}
-    </section>
-  );
-}
-
-export function InputAngka({ id, label, satuan, nilai, ubah, galat, level, contoh, opsional = false }: {
+/** Angka dengan tombol − / + (48 px). Tombol mulai dari `awal` jika kolom masih kosong. */
+export function InputAngka({ id, label, satuan, nilai, ubah, galat, level, langkah, awal, min, max, opsional = false, autoFocus = false }: {
   id: string; label: string; satuan: string; nilai: string; ubah: (v: string) => void; galat?: string;
-  level?: (v: number) => Level; contoh: string; opsional?: boolean;
+  level?: (v: number) => Level; langkah: number; awal: number; min: number; max: number; opsional?: boolean; autoFocus?: boolean;
 }) {
   const v = parseDesimal(nilai);
+  const tulis = (n: number) => ubah(langkah < 1 ? fmt1(n) : String(Math.round(n)));
+  const geser = (arah: 1 | -1) => tulis(Math.min(max, Math.max(min, Math.round(((v ?? awal - arah * langkah) + arah * langkah) * 10) / 10)));
+  const tombol = "flex size-sentuh shrink-0 items-center justify-center rounded-xl border border-line-2 bg-panel-2 text-ink hover:border-brand-line focus-visible:outline-2 focus-visible:outline-brand";
   return (
     <div>
       <label htmlFor={id} className="block font-medium">
         {label} <span className="font-normal text-ink-2">({satuan}{opsional ? ", boleh kosong" : ""})</span>
       </label>
-      <input id={id} inputMode="decimal" autoComplete="off" value={nilai} placeholder={`contoh ${contoh}`}
-        onChange={(e) => ubah(e.target.value.replace(/[^\d.,]/g, ""))} aria-invalid={!!galat} aria-describedby={`${id}-ket`}
-        className="mt-1.5 min-h-12 w-full rounded-md border border-line-2 bg-panel px-3 text-xl font-medium placeholder:text-base placeholder:font-normal placeholder:text-ink-3 aria-invalid:border-crit" />
+      <div className="mt-1.5 flex items-center gap-2">
+        <button type="button" className={tombol} onClick={() => geser(-1)} aria-label={`Kurangi ${label.toLowerCase()} ${String(langkah).replace(".", ",")}`}><Minus className="size-5" aria-hidden /></button>
+        <Input id={id} inputMode="decimal" autoComplete="off" autoFocus={autoFocus} value={nilai} placeholder={langkah < 1 ? fmt1(awal) : String(awal)}
+          onChange={(e) => ubah(e.target.value.replace(/[^\d.,]/g, ""))} aria-invalid={!!galat} aria-describedby={`${id}-ket`}
+          className="h-sentuh min-w-0 flex-1 bg-bg text-center text-xl font-semibold tabular-nums md:text-xl placeholder:font-normal placeholder:text-ink-3" />
+        <button type="button" className={tombol} onClick={() => geser(1)} aria-label={`Tambah ${label.toLowerCase()} ${String(langkah).replace(".", ",")}`}><Plus className="size-5" aria-hidden /></button>
+      </div>
       <div id={`${id}-ket`} className="mt-1 min-h-5 text-sm" aria-live="polite">
-        {galat ? <span className="font-medium text-crit">{galat}</span> : v != null && level && <StatusLevel level={level(v)} />}
+        {galat ? <Galat teks={galat} /> : v != null && level ? <StatusLevel level={level(v)} /> : <span className="text-ink-3">Rentang {min}–{max}</span>}
       </div>
     </div>
   );
@@ -44,45 +47,28 @@ export function Teks({ id, label, nilai, ubah, galat, wajib = false, baris = 2 }
   return (
     <div>
       <label htmlFor={id} className="block font-medium">
-        {label} {wajib ? <span className="text-crit">(wajib)</span> : <span className="font-normal text-ink-2">(opsional)</span>}
+        {label} {wajib ? <span className="text-crit">(wajib)</span> : <span className="font-normal text-ink-2">(boleh kosong)</span>}
       </label>
-      <textarea id={id} rows={baris} value={nilai} maxLength={500} onChange={(e) => ubah(e.target.value)}
-        aria-invalid={!!galat} aria-describedby={galat ? `${id}-g` : undefined}
-        className="mt-1.5 w-full rounded-md border border-line-2 bg-panel px-3 py-2 aria-invalid:border-crit" />
+      <Textarea id={id} rows={baris} value={nilai} maxLength={300} onChange={(e) => ubah(e.target.value)}
+        aria-invalid={!!galat} aria-describedby={galat ? `${id}-g` : undefined} aria-required={wajib}
+        className="mt-1.5 min-h-0 bg-bg" />
       <Galat id={`${id}-g`} teks={galat} />
     </div>
   );
 }
 
-export function PilihPetugas({ daftar, nilai, ubah, galat }: { daftar: readonly string[]; nilai: string; ubah: (v: string) => void; galat?: string }) {
-  const id = useId();
-  return (
-    <fieldset aria-describedby={galat ? `${id}-g` : undefined}>
-      <legend className="sr-only">Nama petugas</legend>
-      <div className="grid grid-cols-2 gap-2">
-        {daftar.map((p, i) => (
-          <label key={p} className="flex min-h-touch cursor-pointer items-center gap-2 rounded-md border border-line-2 bg-panel px-3 has-checked:border-ink has-checked:ring-1 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-accent">
-            <input type="radio" name="petugas" value={p} checked={nilai === p} onChange={() => ubah(p)} className="size-4 accent-[var(--color-ink)]" data-galat={i === 0 && galat ? "" : undefined} />
-            {p}
-          </label>
-        ))}
-      </div>
-      <Galat id={`${id}-g`} teks={galat} />
-    </fieldset>
-  );
-}
-
-/** Dua pilihan tanpa nilai awal. Tanda tergambar saat dipilih (180 ms). */
+/** Dua pilihan, awalnya "Belum dicek". Tanda tergambar saat dipilih (180 ms). */
 export function DuaPilihan<T extends string>({ nama, label, kode, nilai, ubah, galat, opsi }: {
-  nama: string; label: string; kode?: string; nilai: T | undefined; ubah: (v: T) => void; galat?: string; opsi: [T, string, T];
+  nama: string; label: string; kode?: string; nilai: T | undefined; ubah: (v: T) => void; galat?: string; opsi: [T, string, T, string];
 }) {
   const id = useId();
-  const [baik, labelBaik, buruk] = opsi;
+  const [baik, labelBaik, buruk, labelBuruk] = opsi;
   return (
     <div role="radiogroup" aria-labelledby={`${id}-l`} aria-describedby={galat ? `${id}-g` : undefined}
       className="grid items-center gap-x-4 gap-y-1.5 py-2.5 sm:grid-cols-[3fr_2fr]">
       <span id={`${id}-l`} className="font-medium">
-        {kode && <span className="mr-2 font-semibold text-ink-2">{kode}</span>}{label}
+        {kode && <span className="mr-2 font-mono text-ink-2">{kode}</span>}{label}
+        {!nilai && <span className="ml-2 text-sm font-normal text-ink-3">Belum dicek</span>}
       </span>
       <div className="flex min-w-0 gap-2 sm:justify-end">
         {([baik, buruk] as T[]).map((v) => {
@@ -90,11 +76,11 @@ export function DuaPilihan<T extends string>({ nama, label, kode, nilai, ubah, g
           const ok = v === baik;
           return (
             <label key={v}
-              className={`flex min-h-touch flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-accent sm:max-w-36 ${
-                pilih ? (ok ? "border-accent bg-accent text-accent-ink" : "border-warn-fill bg-warn-soft text-warn") : `bg-panel text-ink ${galat ? "border-crit" : "border-line-2"}`}`}>
-              <input type="radio" name={nama} className="sr-only" checked={pilih} onChange={() => ubah(v)} data-galat={ok && galat ? "" : undefined} />
+              className={`flex min-h-sentuh flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-brand sm:max-w-36 ${
+                pilih ? (ok ? "border-brand bg-brand text-brand-ink" : "border-warn-fill bg-warn-soft text-warn") : `bg-panel text-ink ${galat ? "border-crit" : "border-line-2"}`}`}>
+              <input type="radio" name={nama} className="sr-only" checked={pilih} onChange={() => ubah(v)} />
               <Tanda aktif={pilih} silang={!ok} />
-              {ok ? labelBaik : "Masalah"}
+              {ok ? labelBaik : labelBuruk}
             </label>
           );
         })}

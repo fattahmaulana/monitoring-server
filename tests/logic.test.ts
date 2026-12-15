@@ -9,7 +9,8 @@ import { namaLibur } from "../config/holidays";
 import { KODE_ITEM } from "../config/kartu";
 import { seedData } from "../lib/seed";
 import { ringkas } from "../lib/ringkasan";
-import { bacaFilter, barisRiwayat, keCsv } from "../lib/riwayat";
+import { asalSah, batasIp, ipDiizinkan } from "../lib/jaga";
+import { buatLog, logKeCsv } from "../lib/log";
 
 const wib = (s: string) => new Date(s + "+07:00");
 const suhu = (id: string, nilai: number, sumber: "contoh" | "petugas" = "petugas"): SuhuRecord => ({
@@ -97,7 +98,14 @@ test("tulis: file pertama dibuat, konflik dicoba ulang, gagal setelah 3 kali", a
 
 test("ringkasan dari seed asli: kejadian, libur, dan data lama", () => {
   const seed = seedData();
-  const r = (t: string) => ringkas(seed, wib(t));
+  // Logika status diuji seolah isian petugas; data contoh sendiri tidak pernah memicu peringatan (lihat di bawah).
+  const sbgPetugas = <T extends { sumber: string }>(l: T[]) => l.map((x) => ({ ...x, sumber: "petugas" as const }));
+  const asli: Data = { suhu: sbgPetugas(seed.suhu), kartu: sbgPetugas(seed.kartu), keamanan: sbgPetugas(seed.keamanan) };
+  const r = (t: string) => ringkas(asli, wib(t));
+  const contoh = ringkas(seed, wib("2026-11-03T10:00:00"));
+  assert.equal(contoh.level, "normal");
+  assert.equal(contoh.masalah.length, 0);
+  assert.equal(contoh.kejadian.length, 0);
   const kritis = r("2026-11-03T10:00:00"); // MCB AC trip, 33,2 °C
   assert.equal(kritis.level, "kritis");
   assert.match(kritis.kalimat, /33,2/);
@@ -124,9 +132,38 @@ test("ringkasan tidak gagal di setiap hari dalam setahun", () => {
   }
 });
 
-test("CSV: kutip aman dan tanpa data contoh dari filter", () => {
-  const d: Data = { ...dataKosong(), suhu: [{ ...suhu("2026-03-02_pagi", 22), keterangan: '=HYPERLINK("x")' }] };
-  const csv = keCsv(barisRiwayat(d, bacaFilter({ dari: "2026-03-01", sampai: "2026-03-31" }, "2026-03-31")));
-  assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
-  assert.equal(csv.trim().split("\r\n").length, 2);
+test("pengaman form tanpa PIN: Origin, batas per IP, daftar IP", () => {
+  assert.ok(asalSah("https://rsdi.example", "rsdi.example"));
+  assert.ok(!asalSah(null, "rsdi.example"));
+  assert.ok(!asalSah("https://jahat.example", "rsdi.example"));
+  assert.ok(!asalSah("bukan url", "rsdi.example"));
+  const t = Date.parse("2026-12-15T08:00:00Z");
+  for (let i = 0; i < 10; i++) assert.equal(batasIp("10.0.0.9", t + i * 1000), null);
+  assert.match(batasIp("10.0.0.9", t + 11_000) ?? "", /satu menit/); // permintaan ke-11 dalam satu menit
+  assert.equal(batasIp("10.0.0.8", t + 11_000), null); // IP lain tidak terpengaruh
+  for (let m = 1; m <= 5; m++) for (let i = 0; i < 10; i++) assert.equal(batasIp("10.0.0.9", t + m * 120_000 + i), null);
+  assert.match(batasIp("10.0.0.9", t + 6 * 120_000) ?? "", /satu jam/); // 60 per jam
+  assert.ok(ipDiizinkan("1.2.3.4", ""));
+  assert.ok(ipDiizinkan("1.2.3.4", "5.6.7.8, 1.2.3.4"));
+  assert.ok(!ipDiizinkan("1.2.3.4", "5.6.7.8"));
+});
+
+test("log pemeriksaan: urutan, terlewat, temuan, dan CSV tanpa contoh", () => {
+  // Senin 14 Des 2026: Pagi terisi (30 °C, perlu tindak lanjut), Siang terlewat. Selasa: hanya contoh.
+  const d: Data = { ...dataKosong(), suhu: [
+    { ...suhu("2026-12-14_pagi", 30), keterangan: "AC 2 mati", kategori: "suhu-ac", tingkat: "tindak" },
+    suhu("2026-12-15_pagi", 23, "contoh"),
+  ] };
+  const log = buatLog(d, "2026-12-14", "2026-12-15", wib("2026-12-15T10:00:00"));
+  const pagi14 = log.find((e) => e.id === "2026-12-14_pagi")!;
+  assert.equal(pagi14.temuan, true);
+  assert.deepEqual(pagi14.catatan, ["AC 2 mati"]);
+  assert.equal(pagi14.jam, "08.05");
+  assert.ok(log.some((e) => e.id === "2026-12-14_siang" && e.status === "terlewat"));
+  assert.ok(log.some((e) => e.id === "2026-12-14_kartu" && e.status === "terlewat"));
+  // Selasa pukul 10.00 belum ada yang terlewat.
+  assert.ok(!log.some((e) => e.tanggal === "2026-12-15" && e.status === "terlewat"));
+  assert.equal(log[0].id, "2026-12-15_pagi"); // terbaru di atas
+  const csv = logKeCsv(log);
+  assert.ok(csv.includes("AC 2 mati") && csv.includes("tindak") && !csv.includes("2026-12-15"));
 });
