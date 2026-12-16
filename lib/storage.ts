@@ -1,5 +1,5 @@
 import "server-only";
-import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
+import { get, head, put, BlobNotFoundError, BlobPreconditionFailedError } from "@vercel/blob";
 import { cacheLife, cacheTag } from "next/cache";
 import { dataKosong, dataSchema, type Data } from "@/lib/schema";
 import { seedAktif, seedData } from "@/lib/seed";
@@ -20,9 +20,13 @@ export interface Backend {
 const blobBackend: Backend = {
   async read(path) {
     // useCache:false = selalu dari origin. Cache diatur oleh loadMonth.
+    // ETag untuk ifMatch diambil dari head() (API Blob), bukan header HTTP get():
+    // format keduanya bisa beda (weak ETag) dan put() selalu menolaknya sebagai konflik.
+    let meta;
+    try { meta = await head(path); } catch (e) { if (e instanceof BlobNotFoundError) return null; throw e; }
     const r = await get(path, { access: "private", useCache: false });
     if (!r || r.statusCode !== 200) return null;
-    return { text: await new Response(r.stream).text(), etag: r.blob.etag };
+    return { text: await new Response(r.stream).text(), etag: meta.etag };
   },
   async write(path, text, etag) {
     try {
